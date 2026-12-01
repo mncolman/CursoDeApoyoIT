@@ -139,6 +139,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('select-modo-tabla-resumen')?.addEventListener('change', refrescarTablaResumen);
     document.getElementById('select-orden-tabla-resumen')?.addEventListener('change', refrescarTablaResumen);
 
+    // Selector de género en el Diagrama de Venn (Todos / Masculino / Femenino)
+    document.querySelectorAll('input[name="btn-venn-genero"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            const etapaActiva = Filtros.obtenerEtapaSeleccionada();
+            const alumnosFiltrados = Filtros.obtenerAlumnosFiltradosPorMerito(EstadoDashboard.alumnos, EstadoDashboard.cursillo);
+            UImetrics.renderizarVennAprobados(alumnosFiltrados, etapaActiva);
+        });
+    });
+
     // Listeners para descargar el listado de calificaciones desde el subtab Resumen (respetando filtros activos)
     document.getElementById('btn-descargar-resumen-principal')?.addEventListener('click', () => {
         UImetrics.descargarListadoNotasResumen('pdf');
@@ -148,6 +157,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     document.getElementById('btn-descargar-resumen-alfabetico-pdf')?.addEventListener('click', () => {
         UImetrics.descargarListadoAlfabeticoResumenPDF();
+    });
+    document.getElementById('btn-descargar-revision-matematica-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaRevisionDocenteTutorPDF('matematica');
+    });
+    document.getElementById('btn-descargar-revision-lengua-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaRevisionDocenteTutorPDF('lengua');
+    });
+    document.getElementById('btn-descargar-revision-dibujo-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaRevisionDocenteTutorPDF('dibujo');
     });
     document.getElementById('btn-descargar-resumen-excel')?.addEventListener('click', () => {
         UImetrics.descargarListadoNotasResumen('excel');

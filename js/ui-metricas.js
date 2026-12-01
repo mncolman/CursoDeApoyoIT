@@ -435,9 +435,57 @@ export function calcularInterseccionAprobados(alumnos = []) {
 }
 
 /**
- * Actualiza el diagrama SVG de triple intersección y el panel lateral en la subpestaña Resumen.
+ * Normaliza el sexo/género de un aspirante a 'M' (Masculino), 'F' (Femenino) o 'X'.
  */
-export function renderizarVennAprobados(alumnosFiltrados = [], etapaActiva = 'oficial') {
+export function normalizarSexoAspirante(alumno) {
+    if (!alumno || typeof alumno !== 'object') return 'X';
+
+    let raw = alumno.sexo ??
+        alumno['Sexo'] ??
+        alumno['SEXO'] ??
+        alumno['Sexo del alumno'] ??
+        alumno['Género'] ??
+        alumno['Genero'] ??
+        alumno.genero ??
+        '';
+
+    if (String(raw).trim() === '') {
+        const claveGenero = Object.keys(alumno).find(k => {
+            const normK = String(k).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            return normK.includes('sexo') || normK.includes('genero');
+        });
+        if (claveGenero) raw = alumno[claveGenero];
+    }
+
+    const val = String(raw ?? '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .toLowerCase();
+
+    if (!val) return 'X';
+    if (val === 'm' || val.startsWith('masc') || val.startsWith('varon') || val.startsWith('homb')) return 'M';
+    if (val === 'f' || val.startsWith('fem') || val.startsWith('muj')) return 'F';
+    return 'X';
+}
+
+/**
+ * Filtra un listado de alumnos por género seleccionado ('todos', 'M' o 'F').
+ */
+export function filtrarAlumnosPorGeneroVenn(alumnos = [], genero = 'todos') {
+    if (!Array.isArray(alumnos) || alumnos.length === 0) return [];
+    const g = String(genero ?? 'todos').trim().toUpperCase();
+    if (g === 'M' || g === 'F') {
+        return alumnos.filter(a => normalizarSexoAspirante(a) === g);
+    }
+    return alumnos;
+}
+
+/**
+ * Actualiza el diagrama SVG de triple intersección y el panel lateral en la subpestaña Resumen,
+ * permitiendo alternar entre Todos (con desglose Varones/Mujeres), Masculino y Femenino.
+ */
+export function renderizarVennAprobados(alumnosFiltrados = [], etapaActiva = 'oficial', generoSeleccionado = null) {
     const nombresEtapas = {
         oficial: '3º Examen Ingreso',
         ensayo: '2º Ensayo de Examen (E.E.)',
@@ -445,16 +493,45 @@ export function renderizarVennAprobados(alumnosFiltrados = [], etapaActiva = 'of
     };
 
     const setText = (id, val) => {
+        if (typeof document === 'undefined') return;
         const el = document.getElementById(id);
         if (el) el.textContent = String(val);
     };
 
-    const datos = calcularInterseccionAprobados(alumnosFiltrados);
+    const rawGenero = generoSeleccionado ??
+        (typeof document !== 'undefined' ? document.querySelector?.('input[name="btn-venn-genero"]:checked')?.value : null) ??
+        'todos';
+    const generoUpper = String(rawGenero).trim().toUpperCase();
+    const generoActivo = (generoUpper === 'M' || generoUpper === 'F') ? generoUpper : 'todos';
+
+    const listaBase = Array.isArray(alumnosFiltrados) ? alumnosFiltrados : [];
+    const listaM = filtrarAlumnosPorGeneroVenn(listaBase, 'M');
+    const listaF = filtrarAlumnosPorGeneroVenn(listaBase, 'F');
+    const listaX = listaBase.filter(a => normalizarSexoAspirante(a) === 'X');
+
+    const datosM = calcularInterseccionAprobados(listaM);
+    const datosF = calcularInterseccionAprobados(listaF);
+    const datosX = calcularInterseccionAprobados(listaX);
+
+    const listaVista = filtrarAlumnosPorGeneroVenn(listaBase, generoActivo);
+    const datos = generoActivo === 'M'
+        ? datosM
+        : (generoActivo === 'F' ? datosF : calcularInterseccionAprobados(listaVista));
+
     const totalDos = datos.lenguaYMatematica + datos.lenguaYDibujo + datos.matematicaYDibujo;
     const totalUna = datos.soloLengua + datos.soloMatematica + datos.soloDibujo;
 
     setText('venn-badge-etapa', nombresEtapas[etapaActiva] || '3º Examen Ingreso');
-    setText('venn-badge-total', `${datos.total} aspirantes`);
+
+    let textoBadgeTotal = `${datos.total} aspirantes`;
+    if (generoActivo === 'M') {
+        textoBadgeTotal = `${datos.total} varones`;
+    } else if (generoActivo === 'F') {
+        textoBadgeTotal = `${datos.total} mujeres`;
+    } else if (datos.total > 0) {
+        textoBadgeTotal = `${datos.total} aspirantes (${datosM.total} M · ${datosF.total} F${datosX.total > 0 ? ` · ${datosX.total} X` : ''})`;
+    }
+    setText('venn-badge-total', textoBadgeTotal);
 
     // Regiones del SVG
     setText('venn-solo-len', datos.soloLengua);
@@ -465,12 +542,29 @@ export function renderizarVennAprobados(alumnosFiltrados = [], etapaActiva = 'of
     setText('venn-mat-dib', datos.matematicaYDibujo);
     setText('venn-las-tres', datos.lasTres);
 
+    const mostrarDesglose = generoActivo === 'todos';
+
+    // Tooltips SVG dinámicos con desglose por género cuando está seleccionado "Todos"
+    const regionesTitulo = [
+        ['venn-title-solo-len', 'Solo Lengua', datosM.soloLengua, datosF.soloLengua],
+        ['venn-title-solo-mat', 'Solo Matemática', datosM.soloMatematica, datosF.soloMatematica],
+        ['venn-title-solo-dib', 'Solo Dibujo', datosM.soloDibujo, datosF.soloDibujo],
+        ['venn-title-len-mat', 'Lengua y Matemática (sin Dibujo)', datosM.lenguaYMatematica, datosF.lenguaYMatematica],
+        ['venn-title-len-dib', 'Lengua y Dibujo (sin Matemática)', datosM.lenguaYDibujo, datosF.lenguaYDibujo],
+        ['venn-title-mat-dib', 'Matemática y Dibujo (sin Lengua)', datosM.matematicaYDibujo, datosF.matematicaYDibujo],
+        ['venn-title-las-tres', 'Aprobaron las 3 áreas (Lengua, Matemática y Dibujo)', datosM.lasTres, datosF.lasTres]
+    ];
+    regionesTitulo.forEach(([id, base, valM, valF]) => {
+        setText(id, mostrarDesglose ? `${base} (Varones: ${valM}, Mujeres: ${valF})` : base);
+    });
+
     // Panel lateral de desglose
+    const sufijoPct = generoActivo === 'M' ? 'de varones' : (generoActivo === 'F' ? 'de mujeres' : 'del recorte actual');
     setText('venn-resumen-tres', datos.lasTres);
     setText(
         'venn-pct-tres',
         datos.total > 0
-            ? `${((datos.lasTres / datos.total) * 100).toFixed(1)}% del recorte actual`
+            ? `${((datos.lasTres / datos.total) * 100).toFixed(1)}% ${sufijoPct}`
             : 'Sin aspirantes en el recorte'
     );
     setText('venn-resumen-dos', totalDos);
@@ -482,6 +576,49 @@ export function renderizarVennAprobados(alumnosFiltrados = [], etapaActiva = 'of
     setText('venn-det-solo-mat', datos.soloMatematica);
     setText('venn-det-solo-dib', datos.soloDibujo);
     setText('venn-resumen-ninguna', datos.ninguna);
+
+    // Sub-desglose Varones / Mujeres en el panel lateral (solo en vista "Todos")
+    [
+        'venn-desglose-genero-tres',
+        'venn-desglose-genero-dos',
+        'venn-desglose-genero-una',
+        'venn-desglose-genero-ninguna'
+    ].forEach(id => {
+        if (typeof document === 'undefined') return;
+        document.getElementById(id)?.classList?.toggle('d-none', !mostrarDesglose);
+    });
+
+    if (mostrarDesglose) {
+        const totalDosM = datosM.lenguaYMatematica + datosM.lenguaYDibujo + datosM.matematicaYDibujo;
+        const totalDosF = datosF.lenguaYMatematica + datosF.lenguaYDibujo + datosF.matematicaYDibujo;
+        const totalUnaM = datosM.soloLengua + datosM.soloMatematica + datosM.soloDibujo;
+        const totalUnaF = datosF.soloLengua + datosF.soloMatematica + datosF.soloDibujo;
+
+        setText(
+            'venn-tres-m',
+            datosM.total > 0
+                ? `${datosM.lasTres} de ${datosM.total} (${((datosM.lasTres / datosM.total) * 100).toFixed(1)}%)`
+                : '0'
+        );
+        setText(
+            'venn-tres-f',
+            datosF.total > 0
+                ? `${datosF.lasTres} de ${datosF.total} (${((datosF.lasTres / datosF.total) * 100).toFixed(1)}%)`
+                : '0'
+        );
+
+        if (typeof document !== 'undefined') {
+            document.getElementById('venn-tres-x-wrap')?.classList?.toggle('d-none', datosX.lasTres === 0);
+        }
+        setText('venn-tres-x', datosX.lasTres);
+
+        setText('venn-dos-m', totalDosM);
+        setText('venn-dos-f', totalDosF);
+        setText('venn-una-m', totalUnaM);
+        setText('venn-una-f', totalUnaF);
+        setText('venn-ninguna-m', datosM.ninguna);
+        setText('venn-ninguna-f', datosF.ninguna);
+    }
 }
 
 /** Detecta si el valor del troquel indica explícitamente ausencia (ej. 'Aus', 'Aus.', 'Ausente', 'A', 'Sin troquel'). */
@@ -2315,25 +2452,31 @@ function renderizarGraficoEvolucion(datos, filtroArea = 'todas') {
 
 let alumnosEvolucionCache = [];
 
-/** Calcula la evolución neta (Examen Oficial menos primera etapa disponible del cursillo). */
-function calcularDeltaEvolucionAlumno(a) {
+/**
+ * Calcula la evolución neta de un postulante hacia el 3º Examen Oficial
+ * comparando contra la 1º etapa ('1a3', E.S.) o la 2º etapa ('2a3', E.E.).
+ */
+export function calcularDeltaEvolucionAlumno(a, modo = '1a3') {
     const { es, ee, of } = a?.etapas || {};
-    const baseCursillo = (es && es.prom !== null) ? es.prom : (ee ? ee.prom : null);
-    if (baseCursillo !== null && of && of.prom !== null) {
+    const baseCursillo = modo === '2a3'
+        ? ((ee && ee.prom !== null && ee.prom !== undefined) ? ee.prom : null)
+        : ((es && es.prom !== null && es.prom !== undefined) ? es.prom : null);
+
+    if (baseCursillo !== null && of && of.prom !== null && of.prom !== undefined) {
         return of.prom - baseCursillo;
     }
     return null;
 }
 
 /** Ordena los alumnos de la Matriz Comparativa por Orden de Mérito o por Evolución Neta. */
-export function ordenarAlumnosEvolucion(alumnosCruzados = [], criterio = 'merito') {
+export function ordenarAlumnosEvolucion(alumnosCruzados = [], criterio = 'merito', modoEvolucion = '1a3') {
     if (!Array.isArray(alumnosCruzados) || alumnosCruzados.length === 0) return [];
     const copia = [...alumnosCruzados];
 
     if (criterio === 'evolucion_desc' || criterio === 'evolucion_asc') {
         return copia.sort((a, b) => {
-            const deltaA = calcularDeltaEvolucionAlumno(a);
-            const deltaB = calcularDeltaEvolucionAlumno(b);
+            const deltaA = calcularDeltaEvolucionAlumno(a, modoEvolucion);
+            const deltaB = calcularDeltaEvolucionAlumno(b, modoEvolucion);
 
             if (deltaA === null && deltaB === null) {
                 return (a.ordenMerito || 999999) - (b.ordenMerito || 999999);
@@ -2356,6 +2499,20 @@ function renderizarTablaEvolucion(alumnosCruzados) {
     const tbody = document.getElementById('tbody-evolucion-cursillo');
     if (!tbody) return;
 
+    const switchEtapa = document.getElementById('switch-evolucion-etapa');
+    const modoEvolucion = switchEtapa?.checked ? '2a3' : '1a3';
+
+    const lbl1a3 = document.getElementById('lbl-evo-1a3');
+    const lbl2a3 = document.getElementById('lbl-evo-2a3');
+    const marcarActivo = (el, activo) => {
+        if (!el?.classList) return;
+        el.classList.toggle('text-warning', activo);
+        el.classList.toggle('fw-bold', activo);
+        el.classList.toggle('text-white-50', !activo);
+    };
+    marcarActivo(lbl1a3, modoEvolucion === '1a3');
+    marcarActivo(lbl2a3, modoEvolucion === '2a3');
+
     if (!alumnosEvolucionCache || alumnosEvolucionCache.length === 0) {
         tbody.innerHTML = `
             <tr>
@@ -2367,7 +2524,10 @@ function renderizarTablaEvolucion(alumnosCruzados) {
     }
 
     const criterioOrden = document.getElementById('select-orden-tabla-evolucion')?.value || 'merito';
-    const listaOrdenada = ordenarAlumnosEvolucion(alumnosEvolucionCache, criterioOrden);
+    const listaOrdenada = ordenarAlumnosEvolucion(alumnosEvolucionCache, criterioOrden, modoEvolucion);
+    const tooltipEvolucion = modoEvolucion === '2a3'
+        ? 'Evolución 2º Ensayo (E.E.) → 3º Examen Ingreso'
+        : 'Evolución 1º Seguimiento (E.S.) → 3º Examen Ingreso';
 
     tbody.innerHTML = listaOrdenada.map(a => {
         const apellido = a['Apellido/s del alumno'] || '';
@@ -2375,17 +2535,17 @@ function renderizarTablaEvolucion(alumnosCruzados) {
         const comision = a['Comisión'] || a['Comision'] || a.comision || '-';
         const { es, ee, of } = a.etapas;
 
-        // Cálculo de evolución individual (Compara Examen Oficial contra la primera etapa disponible del cursillo)
-        const delta = calcularDeltaEvolucionAlumno(a);
-        let badgeEvolucion = '<span class="text-muted small">-</span>';
+        // Cálculo de evolución individual según el modo seleccionado (1º→3º o 2º→3º)
+        const delta = calcularDeltaEvolucionAlumno(a, modoEvolucion);
+        let badgeEvolucion = `<span class="text-muted small" title="${tooltipEvolucion}">-</span>`;
 
         if (delta !== null) {
             if (delta > 0.1) {
-                badgeEvolucion = `<span class="badge bg-success-subtle text-success border border-success-subtle">▲ +${delta.toFixed(2)}</span>`;
+                badgeEvolucion = `<span class="badge bg-success-subtle text-success border border-success-subtle" title="${tooltipEvolucion}">▲ +${delta.toFixed(2)}</span>`;
             } else if (delta < -0.1) {
-                badgeEvolucion = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">▼ ${delta.toFixed(2)}</span>`;
+                badgeEvolucion = `<span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="${tooltipEvolucion}">▼ ${delta.toFixed(2)}</span>`;
             } else {
-                badgeEvolucion = `<span class="badge bg-secondary-subtle text-secondary border">= ${delta.toFixed(2)}</span>`;
+                badgeEvolucion = `<span class="badge bg-secondary-subtle text-secondary border" title="${tooltipEvolucion}">= ${delta.toFixed(2)}</span>`;
             }
         }
 
@@ -2742,6 +2902,13 @@ export function inicializarEventosExamenVsCursillo() {
     const selectOrdenEvolucion = document.getElementById('select-orden-tabla-evolucion');
     if (selectOrdenEvolucion) {
         selectOrdenEvolucion.addEventListener('change', () => {
+            renderizarTablaEvolucion(alumnosEvolucionCache);
+        });
+    }
+
+    const switchEvolucionEtapa = document.getElementById('switch-evolucion-etapa');
+    if (switchEvolucionEtapa) {
+        switchEvolucionEtapa.addEventListener('change', () => {
             renderizarTablaEvolucion(alumnosEvolucionCache);
         });
     }
@@ -3328,6 +3495,232 @@ export function descargarListadoAlfabeticoResumenPDF() {
         pdf.save(`Resultados_Provisorios_${nombreEtapa.replace(/\s+/g, '_')}_${sufijo}.pdf`);
     } catch (err) {
         console.error('Error generando Resultados Provisorios PDF:', err);
+        if (typeof Swal !== 'undefined') Swal.fire('Error', 'Ocurrió un error al generar el PDF: ' + err.message, 'error');
+    }
+}
+
+// =================================================================
+// PLANILLA DE REVISIÓN DOCENTE - TUTOR (LISTADO SÁBANA ALFABÉTICO PDF)
+// =================================================================
+
+const AREAS_PLANILLA_REVISION = {
+    matematica: { key: 'matematica', titulo: 'Matemática', archivo: 'Matematica' },
+    lengua: { key: 'lengua', titulo: 'Lengua', archivo: 'Lengua' },
+    dibujo: { key: 'dibujo', titulo: 'Dibujo', archivo: 'Dibujo' }
+};
+
+function resolverConfigAreaRevision(area = 'matematica') {
+    const norm = String(area || 'matematica')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+    return AREAS_PLANILLA_REVISION[norm] || AREAS_PLANILLA_REVISION.matematica;
+}
+
+/**
+ * Ordena alfabéticamente por Apellido y Nombre y construye las filas de la
+ * Planilla de Revisión Docente-Tutor por área:
+ * [DNI, Apellido y Nombre, <Área>, Firma Tutor, Observaciones].
+ */
+export function construirFilasPlanillaRevisionDocenteTutor(alumnos = [], area = 'matematica') {
+    if (!Array.isArray(alumnos) || alumnos.length === 0) return [];
+    const areaKey = resolverConfigAreaRevision(area).key;
+
+    const extraerNombreSeparado = (a) => {
+        let apellido = String(a['Apellido/s del alumno'] ?? a.apellido ?? '').trim();
+        let nombre = String(a['Nombre/s del alumno'] ?? a.nombre ?? '').trim();
+
+        if (!apellido && !nombre) {
+            const combinado = String(a['Nombre y Apellido'] ?? a['Alumno'] ?? '').trim();
+            if (combinado.includes(',')) {
+                const partes = combinado.split(',');
+                apellido = partes[0].trim();
+                nombre = partes.slice(1).join(',').trim();
+            } else {
+                apellido = combinado || 'Sin Apellido';
+                nombre = '';
+            }
+        }
+        return { apellido, nombre };
+    };
+
+    const ordenados = [...alumnos].sort((a, b) => {
+        const na = extraerNombreSeparado(a);
+        const nb = extraerNombreSeparado(b);
+        const cmpAp = na.apellido.localeCompare(nb.apellido, 'es', { sensitivity: 'base' });
+        if (cmpAp !== 0) return cmpAp;
+        return na.nombre.localeCompare(nb.nombre, 'es', { sensitivity: 'base' });
+    });
+
+    return ordenados.map(a => {
+        const { apellido, nombre } = extraerNombreSeparado(a);
+        const apellidoMayus = apellido.toLocaleUpperCase('es-AR');
+        const apellidoYNombre = nombre ? `${apellidoMayus}, ${nombre}` : apellidoMayus;
+
+        const dniRaw = a['Nº de documento del alumno (sin puntos)'] ??
+            a['N° de documento del alumno (sin puntos)'] ??
+            a['DNI'] ??
+            a['Documento'] ??
+            a.dni ??
+            '';
+        const documento = formatearDniConPuntos(dniRaw);
+
+        const ex = a.datos_examen_oficial || a.datos_examen || {};
+        let notaArea;
+        if (!esPresenteEnMateriaResumen(ex, areaKey)) {
+            notaArea = 'A';
+        } else {
+            const val = parseFloat(String(ex[`nota_final_${areaKey}`] ?? '').replace(',', '.'));
+            notaArea = Number.isFinite(val) ? val.toFixed(2) : '0.00';
+        }
+
+        return [documento, apellidoYNombre, notaArea, '', ''];
+    });
+}
+
+/**
+ * Genera y descarga el PDF sábana (listado alfabético completo) de la
+ * Planilla de Revisión Docente-Tutor para el área indicada en orientación A4 vertical.
+ */
+export function descargarPlanillaRevisionDocenteTutorPDF(area = 'matematica') {
+    const alumnos = EstadoDashboard.alumnos || [];
+
+    if (!alumnos || alumnos.length === 0) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('Atención', 'No hay aspirantes cargados para generar la planilla.', 'warning');
+        } else {
+            alert('No hay aspirantes cargados para generar la planilla.');
+        }
+        return;
+    }
+
+    if (!window.jspdf) {
+        if (typeof Swal !== 'undefined') Swal.fire('Error', 'No se encontró la librería jsPDF.', 'error');
+        return;
+    }
+
+    const cfg = resolverConfigAreaRevision(area);
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: `Generando Planilla de Revisión (${cfg.titulo})...`,
+            text: 'Por favor aguarde un momento.',
+            didOpen: () => { Swal.showLoading(); }
+        });
+    }
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const anchoHoja = pdf.internal.pageSize.getWidth();
+        const altoHoja = pdf.internal.pageSize.getHeight();
+        const centroX = anchoHoja / 2;
+
+        const cabeceras = [['DNI', 'Apellido y Nombre', cfg.titulo, 'Firma Tutor', 'Observaciones']];
+        const filas = construirFilasPlanillaRevisionDocenteTutor(alumnos, cfg.key);
+        const fechaCreacion = new Date().toLocaleDateString('es-AR', {
+            day: '2-digit', month: '2-digit', year: 'numeric'
+        });
+
+        const dibujarEncabezadoHoja = () => {
+            if (typeof logoIT !== 'undefined') pdf.addImage(logoIT, 'PNG', 10, 5.5, 17, 17);
+            if (typeof logoUNT !== 'undefined') pdf.addImage(logoUNT, 'PNG', anchoHoja - 24.5, 5.5, 14.5, 17);
+
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(18);
+            pdf.setTextColor(0, 0, 0);
+            pdf.text('INSTITUTO TÉCNICO', centroX, 11.5, { align: 'center' });
+
+            pdf.setFont('times', 'italic');
+            pdf.setFontSize(11.5);
+            pdf.setTextColor(0, 0, 0);
+            pdf.text('Universidad Nacional de Tucumán', centroX, 16.5, { align: 'center' });
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(10.5);
+            pdf.setTextColor(0, 48, 93);
+            pdf.text(`PLANILLA DE REVISIÓN DOCENTE - TUTOR | ÁREA: ${cfg.titulo.toUpperCase()}`, centroX, 22.5, { align: 'center' });
+
+            pdf.setDrawColor(180, 180, 180);
+            pdf.setLineWidth(0.45);
+            pdf.line(10, 25, anchoHoja - 10, 25);
+        };
+
+        pdf.autoTable({
+            head: cabeceras,
+            body: filas,
+            startY: 27.5,
+            margin: { top: 27.5, bottom: 13, left: 10, right: 10 },
+            theme: 'grid',
+            showHead: 'everyPage',
+            headStyles: {
+                fillColor: [0, 48, 93],
+                textColor: [255, 255, 255],
+                halign: 'center',
+                valign: 'middle',
+                fontSize: 9.5,
+                cellPadding: { top: 1.5, bottom: 1.5, left: 1.5, right: 1.5 },
+                lineColor: [255, 255, 255],
+                lineWidth: 0.2
+            },
+            styles: {
+                fontSize: 9,
+                minCellHeight: 10.5,
+                cellPadding: { top: 1.8, bottom: 1.8, left: 1.8, right: 1.8 },
+                valign: 'middle',
+                lineColor: [140, 140, 140],
+                lineWidth: 0.2,
+                textColor: [20, 20, 20]
+            },
+            alternateRowStyles: {
+                fillColor: [246, 248, 251]
+            },
+            columnStyles: {
+                0: { cellWidth: 23, halign: 'center' },
+                1: { cellWidth: 54, halign: 'left' },
+                2: { cellWidth: 22, halign: 'center' },
+                3: { cellWidth: 26, halign: 'center' },
+                4: { cellWidth: 65, halign: 'left' }
+            },
+            didParseCell: function (data) {
+                if (data.section === 'body' && data.column.index === 2 && String(data.cell.raw ?? '') === 'A') {
+                    data.cell.styles.textColor = [180, 20, 20];
+                    data.cell.styles.fontStyle = 'bold';
+                }
+            },
+            didDrawPage: function () {
+                dibujarEncabezadoHoja();
+            }
+        });
+
+        const totalPaginas = pdf.getNumberOfPages();
+        for (let i = 1; i <= totalPaginas; i++) {
+            pdf.setPage(i);
+
+            pdf.setDrawColor(195, 195, 195);
+            pdf.setLineWidth(0.3);
+            pdf.line(10, altoHoja - 11, anchoHoja - 10, altoHoja - 11);
+
+            pdf.setFont('helvetica', 'italic');
+            pdf.setFontSize(8);
+            pdf.setTextColor(95, 95, 95);
+            pdf.text(
+                `Área: ${cfg.titulo} (A = Ausente) — Listado sábana alfabético.`,
+                10,
+                altoHoja - 6.5
+            );
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(8.5);
+            pdf.setTextColor(90, 90, 90);
+            pdf.text(`Página ${i} de ${totalPaginas} (${fechaCreacion})`, anchoHoja - 10, altoHoja - 6.5, { align: 'right' });
+        }
+
+        if (typeof Swal !== 'undefined') Swal.close();
+        pdf.save(`Planilla_Revision_Docente_Tutor_${cfg.archivo}_Sabana.pdf`);
+    } catch (err) {
+        console.error('Error generando Planilla de Revisión Docente-Tutor PDF:', err);
         if (typeof Swal !== 'undefined') Swal.fire('Error', 'Ocurrió un error al generar el PDF: ' + err.message, 'error');
     }
 }
