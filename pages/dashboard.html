@@ -590,6 +590,36 @@
                                                 </div>
                                             </button>
                                         </li>
+                                        <li>
+                                            <button class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted opacity-50"
+                                                id="btn-descargar-resultados-finales-pdf"
+                                                disabled aria-disabled="true"
+                                                title="Disponible al seleccionar Modo: Criterios de Orden de Mérito">
+                                                <i class="bi bi-award-fill text-warning fs-5"></i>
+                                                <div>
+                                                    <div class="fw-semibold">Resultados Finales — Orden de Mérito (PDF)</div>
+                                                    <small class="text-muted d-block" style="font-size: 0.72rem;">Solo aprobados en las 3 áreas (DNI, notas, promedio y orden x°)</small>
+                                                    <small id="hint-resultados-finales-modo" class="text-warning-emphasis fw-semibold d-block" style="font-size: 0.69rem;">
+                                                        <i class="bi bi-lock-fill me-1"></i>Requiere "Modo: Criterios de Orden de Mérito"
+                                                    </small>
+                                                </div>
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted opacity-50"
+                                                id="btn-descargar-no-orden-merito-pdf"
+                                                disabled aria-disabled="true"
+                                                title="Disponible al seleccionar Modo: Criterios de Orden de Mérito">
+                                                <i class="bi bi-person-x-fill text-danger fs-5"></i>
+                                                <div>
+                                                    <div class="fw-semibold">No Accedieron al Orden de Mérito (PDF)</div>
+                                                    <small class="text-muted d-block" style="font-size: 0.72rem;">Desaprobados (&lt; 4) o ausentes en al menos un área</small>
+                                                    <small id="hint-no-merito-modo" class="text-warning-emphasis fw-semibold d-block" style="font-size: 0.69rem;">
+                                                        <i class="bi bi-lock-fill me-1"></i>Requiere "Modo: Criterios de Orden de Mérito"
+                                                    </small>
+                                                </div>
+                                            </button>
+                                        </li>
                                         <li class="px-3 pb-1" onclick="event.stopPropagation()">
                                             <div class="form-check form-switch mb-0">
                                                 <input class="form-check-input" type="checkbox" role="switch" id="chk-marca-agua-provisorios" checked>

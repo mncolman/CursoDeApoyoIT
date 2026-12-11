@@ -158,6 +158,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('btn-descargar-resumen-alfabetico-pdf')?.addEventListener('click', () => {
         UImetrics.descargarListadoAlfabeticoResumenPDF();
     });
+    UImetrics.actualizarEstadoBotonesResultadosFinales();
+    document.getElementById('btn-descargar-resultados-finales-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaResultadosFinalesPDF();
+    });
+    document.getElementById('btn-descargar-no-orden-merito-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarNoAccedieronMeritoPDF();
+    });
     document.getElementById('btn-descargar-revision-matematica-pdf')?.addEventListener('click', () => {
         UImetrics.descargarPlanillaRevisionDocenteTutorPDF('matematica');
     });
