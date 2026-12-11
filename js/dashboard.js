@@ -9,10 +9,10 @@ import * as Utils from './utils.js';
 // Importamos el estado y la función
 import { EstadoDashboard, cargarDatosEstadisticos } from './api.js';
 
-// Constantes de colores institucionales unificadas para todos los gráficos
-const COLOR_MATEMATICA = { borde: 'rgb(172, 26, 33)', fondo: 'rgba(172, 26, 33, 0.52)' };
-const COLOR_LENGUA = { borde: 'rgb(27, 57, 106)', fondo: 'rgba(27, 57, 106, 0.45)' };
-const COLOR_DIBUJO = { borde: 'rgb(73, 80, 87)', fondo: 'rgba(73, 80, 87, 0.45)' };
+// Constantes de colores institucionales alineadas con los gráficos del Reporte Final
+const COLOR_MATEMATICA = { borde: '#ac1a21', fondo: 'rgba(172, 26, 33, 0.28)' };
+const COLOR_LENGUA = { borde: '#1b396a', fondo: 'rgba(27, 57, 106, 0.28)' };
+const COLOR_DIBUJO = { borde: '#495057', fondo: 'rgba(73, 80, 87, 0.28)' };
 
 document.addEventListener('DOMContentLoaded', async () => {
     // 1. Guardia de seguridad en el cliente y configuración de barra superior
@@ -139,6 +139,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('select-modo-tabla-resumen')?.addEventListener('change', refrescarTablaResumen);
     document.getElementById('select-orden-tabla-resumen')?.addEventListener('change', refrescarTablaResumen);
 
+    // Selector de género en el Diagrama de Venn (Todos / Masculino / Femenino)
+    document.querySelectorAll('input[name="btn-venn-genero"]').forEach(radio => {
+        radio.addEventListener('change', () => {
+            const etapaActiva = Filtros.obtenerEtapaSeleccionada();
+            const alumnosFiltrados = Filtros.obtenerAlumnosFiltradosPorMerito(EstadoDashboard.alumnos, EstadoDashboard.cursillo);
+            UImetrics.renderizarVennAprobados(alumnosFiltrados, etapaActiva);
+        });
+    });
+
     // Listeners para descargar el listado de calificaciones desde el subtab Resumen (respetando filtros activos)
     document.getElementById('btn-descargar-resumen-principal')?.addEventListener('click', () => {
         UImetrics.descargarListadoNotasResumen('pdf');
@@ -148,6 +157,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
     document.getElementById('btn-descargar-resumen-alfabetico-pdf')?.addEventListener('click', () => {
         UImetrics.descargarListadoAlfabeticoResumenPDF();
+    });
+    UImetrics.actualizarEstadoBotonesResultadosFinales();
+    document.getElementById('btn-descargar-resultados-finales-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaResultadosFinalesPDF();
+    });
+    document.getElementById('btn-descargar-no-orden-merito-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarNoAccedieronMeritoPDF();
+    });
+    document.getElementById('btn-descargar-revision-matematica-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaRevisionDocenteTutorPDF('matematica');
+    });
+    document.getElementById('btn-descargar-revision-lengua-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaRevisionDocenteTutorPDF('lengua');
+    });
+    document.getElementById('btn-descargar-revision-dibujo-pdf')?.addEventListener('click', () => {
+        UImetrics.descargarPlanillaRevisionDocenteTutorPDF('dibujo');
     });
     document.getElementById('btn-descargar-resumen-excel')?.addEventListener('click', () => {
         UImetrics.descargarListadoNotasResumen('excel');

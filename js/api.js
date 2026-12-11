@@ -212,6 +212,9 @@ export async function cargarDatosEstadisticos() {
             EstadoDashboard.cursillo = json.datos.cursillo || [];
             EstadoDashboard.docentes = json.datos?.docentes || { mapaComisionMateria: {}, docentes: {} };
             sessionStorage.setItem('bancoDocentes', JSON.stringify(EstadoDashboard.docentes));
+            try {
+                sessionStorage.setItem('cacheEstadoDashboardReporte', JSON.stringify(EstadoDashboard));
+            } catch (_e) { /* Ignorar si supera cuota de sessionStorage */ }
 
             return true;
         } else {
