@@ -121,7 +121,14 @@
                         <i class="bi bi-bar-chart-fill me-2"></i>Rendimiento Académico - Ingreso
                     </h3>
                 </div>
-                <div class="col-auto">
+                <div class="col-auto d-flex flex-wrap align-items-center gap-2">
+                    <a href="reporte-final.html" target="_blank" rel="opener"
+                        class="btn btn-sm text-white fw-semibold shadow-sm d-none"
+                        style="background-color: #1b396a; border-color: #1b396a;"
+                        id="btn-abrir-reporte-final"
+                        title="Abrir el generador interactivo del Reporte Final en PDF">
+                        <i class="bi bi-file-earmark-richtext me-1"></i> Reporte Final (PDF)
+                    </a>
                     <button class="btn btn-outline-secondary btn-sm shadow-sm" id="btn-actualizar-graficos">
                         <i class="bi bi-arrow-clockwise me-1"></i> Actualizar Datos
                     </button>
@@ -1067,13 +1074,13 @@
 
                         <!-- Matemática -->
                         <div class="col-lg-4 col-md-6">
-                            <div class="card shadow-sm h-100">
+                            <div class="card shadow-sm h-100" style="border-top: 3px solid #ac1a21;">
                                 <div
-                                    class="card-header bg-white text-center fw-bold py-3 text-uppercase text-secondary small">
-                                    Matemática (Desglose)
+                                    class="card-header bg-white text-center fw-bold py-3 text-uppercase text-dark small">
+                                    Matemática — Incisos
                                 </div>
                                 <div class="card-body d-flex align-items-center justify-content-center p-2">
-                                    <div style="position: relative; height: 380px; width: 100%;">
+                                    <div style="position: relative; height: 400px; width: 100%;">
                                         <canvas id="radarMatematica"></canvas>
                                     </div>
                                 </div>
@@ -1082,13 +1089,13 @@
 
                         <!-- Lengua -->
                         <div class="col-lg-4 col-md-6">
-                            <div class="card shadow-sm h-100">
+                            <div class="card shadow-sm h-100" style="border-top: 3px solid #1b396a;">
                                 <div
-                                    class="card-header bg-white text-center fw-bold py-3 text-uppercase text-secondary small">
-                                    Lengua (Desglose)
+                                    class="card-header bg-white text-center fw-bold py-3 text-uppercase text-dark small">
+                                    Lengua — Incisos
                                 </div>
                                 <div class="card-body d-flex align-items-center justify-content-center p-2">
-                                    <div style="position: relative; height: 380px; width: 100%;">
+                                    <div style="position: relative; height: 400px; width: 100%;">
                                         <canvas id="radarLengua"></canvas>
                                     </div>
                                 </div>
@@ -1097,13 +1104,13 @@
 
                         <!-- Dibujo -->
                         <div class="col-lg-4 col-md-12">
-                            <div class="card shadow-sm h-100">
+                            <div class="card shadow-sm h-100" style="border-top: 3px solid #495057;">
                                 <div
-                                    class="card-header bg-white text-center fw-bold py-3 text-uppercase text-secondary small">
-                                    Dibujo (Desglose)
+                                    class="card-header bg-white text-center fw-bold py-3 text-uppercase text-dark small">
+                                    Dibujo — Incisos
                                 </div>
                                 <div class="card-body d-flex align-items-center justify-content-center p-2">
-                                    <div style="position: relative; height: 380px; width: 100%;">
+                                    <div style="position: relative; height: 400px; width: 100%;">
                                         <canvas id="radarDibujo"></canvas>
                                     </div>
                                 </div>

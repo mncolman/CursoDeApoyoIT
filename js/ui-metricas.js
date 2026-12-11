@@ -219,40 +219,100 @@ export function renderizarRadarDinamico(materia, idCanvas, colorBorde, colorFond
     if (etiquetas.length === 0) return;
 
     const ctx = canvas.getContext('2d');
-    const radiosBase = obtenerRadiosPuntoRadar(true, true);
-    const radiosFrente = obtenerRadiosPuntoRadar(false, true);
+    const esMovil = typeof window !== 'undefined' && window.innerWidth < 768;
+    const colorTexto = '#000000';
+    const colorGrillaRadar = 'rgba(0, 0, 0, 0.24)';
+    const colorGrillaBarra = 'rgba(0, 0, 0, 0.16)';
+    const techo = Math.max(1, ...maximos, ...promedios);
 
-    // Radar con dos capas superpuestas
+    const callbacksTooltip = {
+        // Título del tooltip: Muestra el inciso y su descripción temática
+        title: (context) => {
+            const index = context[0].dataIndex;
+            const inciso = etiquetas[index];
+            const desc = descripciones[inciso];
+            return desc ? `Inciso ${inciso}: ${desc}` : `Inciso ${inciso}`;
+        },
+        // Etiqueta: Muestra el puntaje y el porcentaje relativo
+        label: (context) => {
+            const val = context.raw;
+            const max = maximos[context.dataIndex];
+            const pct = max > 0 ? ((val / max) * 100).toFixed(0) : 0;
+            return ` ${context.dataset.label}: ${val} pts (${pct}%)`;
+        }
+    };
+
+    if (etiquetas.length < 3) {
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: etiquetas.map(e => `Inciso ${e}`),
+                datasets: [
+                    {
+                        label: 'Promedio alcanzado',
+                        data: promedios,
+                        backgroundColor: colorBorde,
+                        borderRadius: 4
+                    },
+                    {
+                        label: 'Máximo teórico',
+                        data: maximos,
+                        backgroundColor: 'rgba(108, 117, 125, 0.45)',
+                        borderRadius: 4
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                color: colorTexto,
+                layout: { padding: { top: 8, right: 12, bottom: 4, left: 12 } },
+                plugins: {
+                    legend: {
+                        display: true,
+                        position: 'bottom',
+                        labels: { boxWidth: 14, padding: 14, color: colorTexto, font: { size: 12, weight: 'bold' } }
+                    },
+                    tooltip: { callbacks: callbacksTooltip }
+                },
+                scales: {
+                    x: { ticks: { color: colorTexto, font: { size: 12, weight: 'bold' } }, grid: { color: colorGrillaBarra } },
+                    y: { beginAtZero: true, suggestedMax: techo, ticks: { color: colorTexto, font: { size: 12, weight: 'bold' } }, grid: { color: colorGrillaBarra } }
+                }
+            }
+        });
+        return;
+    }
+
+    // Radar con diseño nítido alineado al Reporte Final (capa frente primero + máximo punteado)
     new Chart(ctx, {
         type: 'radar',
         data: {
-            labels: etiquetas,
+            labels: etiquetas.map(e => `Inc. ${e}`),
             datasets: [
-                // Capa 1 (Fondo): Puntaje Máximo Teórico
                 {
-                    label: 'Puntaje Máximo',
-                    data: maximos,
-                    borderColor: 'rgba(108, 117, 125, 0.4)',
-                    backgroundColor: 'rgba(108, 117, 125, 0.08)',
-                    borderWidth: 1.5,
-                    borderDash: [4, 4],
-                    pointRadius: radiosBase.radius,
-                    pointHoverRadius: radiosBase.hoverRadius,
-                    pointHitRadius: radiosBase.hitRadius,
-                    pointBackgroundColor: 'rgba(108, 117, 125, 0.58)',
-                    fill: true
-                },
-                // Capa 2 (Frente): Rendimiento Real Obtenido
-                {
-                    label: 'Promedio Obtenido',
+                    label: 'Promedio alcanzado',
                     data: promedios,
                     borderColor: colorBorde,
                     backgroundColor: colorFondo,
-                    borderWidth: 2,
-                    pointRadius: radiosFrente.radius,
-                    pointHoverRadius: radiosFrente.hoverRadius,
-                    pointHitRadius: radiosFrente.hitRadius,
+                    borderWidth: 2.5,
+                    pointRadius: esMovil ? 4.5 : 4,
+                    pointHoverRadius: esMovil ? 7.5 : 6.5,
+                    pointHitRadius: esMovil ? 22 : 14,
                     pointBackgroundColor: colorBorde,
+                    fill: true
+                },
+                {
+                    label: 'Máximo teórico',
+                    data: maximos,
+                    borderColor: 'rgba(73, 80, 87, 0.85)',
+                    backgroundColor: 'rgba(108, 117, 125, 0.08)',
+                    borderDash: [4, 4],
+                    borderWidth: 1.8,
+                    pointRadius: esMovil ? 3.5 : 2.8,
+                    pointHoverRadius: esMovil ? 6 : 5.5,
+                    pointHitRadius: esMovil ? 18 : 12,
+                    pointBackgroundColor: '#495057',
                     fill: true
                 }
             ]
@@ -260,48 +320,37 @@ export function renderizarRadarDinamico(materia, idCanvas, colorBorde, colorFond
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            layout: { padding: 15 },
+            color: colorTexto,
+            layout: { padding: { top: 6, right: 12, bottom: 4, left: 12 } },
             scales: {
                 r: {
                     beginAtZero: true,
-                    ticks: {
-                        backdropColor: 'transparent',
-                        font: { size: 9 },
-                        color: '#101111'
-                    },
+                    suggestedMax: techo,
+                    grid: { color: colorGrillaRadar },
+                    angleLines: { color: colorGrillaRadar },
                     pointLabels: {
-                        font: { size: 11, weight: 'bold' },
-                        color: '#101111'
-
+                        color: colorTexto,
+                        font: { size: esMovil ? 12 : 13, weight: 'bold' }
                     },
-                    grid: { color: 'rgba(0, 0, 0, 0.07)' },
-                    angleLines: { color: 'rgba(0, 0, 0, 0.1)' }
+                    ticks: {
+                        color: colorTexto,
+                        backdropColor: 'rgba(255, 255, 255, 0.85)',
+                        font: { size: 11, weight: '600' }
+                    }
                 }
             },
             plugins: {
                 legend: {
                     display: true,
                     position: 'bottom',
-                    labels: { boxWidth: 10, font: { size: 10 } }
-                },
-                tooltip: {
-                    callbacks: {
-                        // Título del tooltip: Muestra el inciso y su descripción temática
-                        title: (context) => {
-                            const index = context[0].dataIndex;
-                            const inciso = etiquetas[index];
-                            const desc = descripciones[inciso];
-                            return desc ? `Inciso ${inciso}: ${desc}` : `Inciso ${inciso}`;
-                        },
-                        // Etiqueta: Muestra el puntaje y el porcentaje relativo
-                        label: (context) => {
-                            const val = context.raw;
-                            const max = maximos[context.dataIndex];
-                            const pct = max > 0 ? ((val / max) * 100).toFixed(0) : 0;
-                            return ` ${context.dataset.label}: ${val} pts (${pct}%)`;
-                        }
+                    labels: {
+                        boxWidth: 14,
+                        padding: 14,
+                        color: colorTexto,
+                        font: { size: 12, weight: 'bold' }
                     }
-                }
+                },
+                tooltip: { callbacks: callbacksTooltip }
             }
         }
     });

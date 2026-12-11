@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estudio de Reporte Final — Ingreso IT (UNT)</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+    <link rel="stylesheet" href="../style.css">
+    <link rel="icon" type="image/png" href="../logoIT.png">
+
+    <style>
+        body {
+            background-color: #e9eef5;
+        }
+        .reporte-sidebar {
+            max-height: calc(100vh - 74px);
+            overflow-y: auto;
+            position: sticky;
+            top: 66px;
+        }
+        .reporte-hoja-preview {
+            max-width: 960px;
+            background-color: #ffffff;
+            border-radius: 10px;
+            box-shadow: 0 6px 24px rgba(0, 48, 93, 0.12);
+        }
+        .reporte-obs-box {
+            background-color: #f8fafc;
+            border: 1px dashed #9fb3c8 !important;
+        }
+        .reporte-obs-box textarea {
+            font-size: 0.87rem;
+            line-height: 1.45;
+            resize: vertical;
+        }
+        .reporte-chart-img {
+            width: 100%;
+            height: auto;
+            border-radius: 6px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+        }
+        .reporte-sec-titulo {
+            color: #00305d;
+            border-bottom: 2px solid #00305d;
+            padding-bottom: 6px;
+        }
+        .reporte-indice-item:hover {
+            background-color: #f1f5f9;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Barra Superior Fija -->
+    <nav class="navbar navbar-expand-lg navbar-dark sticky-top shadow-sm" style="background-color: #00305d; z-index: 1060;">
+        <div class="container-fluid px-3">
+            <a class="navbar-brand d-flex align-items-center gap-2 py-0" href="dashboard.html">
+                <img src="../logoIT.png" alt="Logo IT" style="height: 34px; width: auto; background: #fff; border-radius: 4px; padding: 2px;">
+                <span class="fw-bold fs-6">Estudio de Reporte Final — Ingreso IT (UNT)</span>
+            </a>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+                <span class="badge bg-light text-dark border" id="reporte-badge-cohorte">Cargando datos...</span>
+
+                <button type="button" class="btn btn-outline-light btn-sm" id="btn-recargar-datos-reporte" title="Actualizar datos desde el servidor">
+                    <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+                </button>
+
+                <button type="button" class="btn btn-outline-light btn-sm" id="btn-exportar-borrador" title="Descargar borrador con textos y configuración (.json)">
+                    <i class="bi bi-filetype-json me-1"></i>Guardar Borrador
+                </button>
+                <button type="button" class="btn btn-outline-light btn-sm" id="btn-importar-borrador" title="Cargar borrador guardado (.json)">
+                    <i class="bi bi-upload me-1"></i>Cargar
+                </button>
+                <input type="file" id="input-importar-borrador" accept=".json,application/json" class="d-none">
+
+                <button type="button" class="btn btn-warning btn-sm fw-bold text-dark shadow-sm" id="btn-generar-pdf-reporte">
+                    <i class="bi bi-file-earmark-pdf-fill text-danger me-1"></i>Generar Reporte PDF
+                </button>
+
+                <a href="dashboard.html" class="btn btn-sm btn-light fw-semibold">
+                    <i class="bi bi-arrow-left me-1"></i>Volver a Métricas
+                </a>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-fluid py-3 px-3">
+        <div class="row g-3 align-items-start">
+
+            <!-- PANEL IZQUIERDO: CONFIGURACIÓN -->
+            <aside class="col-xl-3 col-lg-4">
+                <div class="card shadow-sm border-0 reporte-sidebar">
+                    <div class="card-header bg-white border-bottom py-2">
+                        <h6 class="mb-0 fw-bold" style="color: #00305d;">
+                            <i class="bi bi-sliders me-1"></i>Configuración del Reporte
+                        </h6>
+                    </div>
+
+                    <div class="card-body p-3 d-flex flex-column gap-3 small">
+
+                        <!-- 1. Portada e Índice -->
+                        <section class="border-bottom pb-2">
+                            <div class="fw-bold text-uppercase text-secondary mb-2" style="font-size: 0.72rem;">Portada e Índice</div>
+                            <div class="mb-2">
+                                <label for="rep-titulo" class="form-label mb-1 fw-semibold">Título del Informe</label>
+                                <input type="text" id="rep-titulo" class="form-control form-control-sm"
+                                    value="INFORME FINAL DEL CURSO DE APOYO E INGRESO">
+                            </div>
+                            <div class="mb-2">
+                                <label for="rep-subtitulo" class="form-label mb-1 fw-semibold">Subtítulo / Ciclo</label>
+                                <input type="text" id="rep-subtitulo" class="form-control form-control-sm"
+                                    value="Ciclo Lectivo 2027 — Instituto Técnico (U.N.T.)">
+                            </div>
+                            <div class="d-flex gap-3">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="rep-incluir-portada" checked>
+                                    <label class="form-check-label" for="rep-incluir-portada">Portada</label>
+                                </div>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" id="rep-incluir-indice" checked>
+                                    <label class="form-check-label" for="rep-incluir-indice">Índice enlazado</label>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 2. Recorte Dinámico de Aspirantes -->
+                        <section class="border-bottom pb-2">
+                            <div class="fw-bold text-uppercase text-secondary mb-2" style="font-size: 0.72rem;">Recorte Dinámico de Aspirantes</div>
+
+                            <div class="btn-group btn-group-sm w-100 mb-2" role="group" aria-label="Tipo de corte de aspirantes">
+                                <input type="radio" class="btn-check" name="rep-corte-tipo" id="rep-corte-todos" value="todos" checked>
+                                <label class="btn btn-outline-primary fw-semibold" for="rep-corte-todos">Total Padrón</label>
+
+                                <input type="radio" class="btn-check" name="rep-corte-tipo" id="rep-corte-top90" value="top90">
+                                <label class="btn btn-outline-primary fw-semibold" for="rep-corte-top90">Top 90</label>
+
+                                <input type="radio" class="btn-check" name="rep-corte-tipo" id="rep-corte-rango" value="rango">
+                                <label class="btn btn-outline-primary fw-semibold" for="rep-corte-rango">Rango</label>
+                            </div>
+
+                            <div id="rep-rango-box" class="input-group input-group-sm mb-2 d-none">
+                                <span class="input-group-text">Del</span>
+                                <input type="number" id="rep-rango-desde" class="form-control text-center" min="1" value="1">
+                                <span class="input-group-text">al</span>
+                                <input type="number" id="rep-rango-hasta" class="form-control text-center" min="1" value="90">
+                            </div>
+
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" id="rep-solo-aprobados3">
+                                <label class="form-check-label" for="rep-solo-aprobados3">
+                                    Solo aprobados en las 3 áreas
+                                </label>
+                            </div>
+
+                            <div>
+                                <label for="rep-filtro-comision" class="form-label mb-1 fw-semibold">Comisión:</label>
+                                <select id="rep-filtro-comision" class="form-select form-select-sm">
+                                    <option value="todas" selected>Todas las Comisiones</option>
+                                </select>
+                            </div>
+                        </section>
+
+                        <!-- 3. Secciones Incluidas y Opciones Específicas -->
+                        <section class="border-bottom pb-2">
+                            <div class="fw-bold text-uppercase text-secondary mb-2" style="font-size: 0.72rem;">Secciones del Documento</div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-resumen" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-resumen">1. Resumen, Promedios y Venn (M/F)</label>
+                            </div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-radares" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-radares">2. Radares por Inciso (Exámenes)</label>
+                            </div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-distribucion" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-distribucion">3. Distribución 3 Etapas × 3 Áreas</label>
+                            </div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-ranking" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-ranking">4. Ranking de Contenidos (% éxito)</label>
+                            </div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-presentismo" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-presentismo">5. Participación y Presentismo</label>
+                            </div>
+
+                            <!-- 6. Enunciados Opcionales -->
+                            <div class="mb-2">
+                                <div class="d-flex align-items-center justify-content-between">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-enunciados" checked>
+                                        <label class="form-check-label fw-semibold" for="sec-chk-enunciados">6. Comisiones según Enunciado</label>
+                                    </div>
+                                    <span class="badge bg-primary-subtle text-primary border" id="rep-cnt-enunciados">0 selec.</span>
+                                </div>
+                                <div class="ms-3 mt-1">
+                                    <button class="btn btn-link btn-sm p-0 text-decoration-none" type="button" data-bs-toggle="collapse" data-bs-target="#rep-box-enunciados">
+                                        <i class="bi bi-list-check me-1"></i>Elegir enunciados opcionales
+                                    </button>
+                                    <div class="collapse mt-1" id="rep-box-enunciados">
+                                        <div class="border rounded p-2 bg-light" style="max-height: 190px; overflow-y: auto;">
+                                            <div class="d-flex justify-content-between mb-1 pb-1 border-bottom">
+                                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" id="btn-enunciados-todos">Todos</button>
+                                                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-danger" id="btn-enunciados-ninguno">Ninguno</button>
+                                            </div>
+                                            <div id="rep-lista-enunciados">Cargando enunciados...</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-comisiones" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-comisiones">7. Comisiones (3 Etapas + Detalle)</label>
+                            </div>
+
+                            <!-- 8. Docentes -->
+                            <div class="mb-2">
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-docentes" checked>
+                                    <label class="form-check-label fw-semibold" for="sec-chk-docentes">8. Docentes (3 Etapas + Auditoría)</label>
+                                </div>
+                                <div class="ms-3">
+                                    <select id="rep-modo-docentes" class="form-select form-select-sm">
+                                        <option value="separado" selected>3 radares por área (1º | 2º | 3º)</option>
+                                        <option value="superpuesto">1 radar superpuesto (3 capas)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- 9. Procedencia -->
+                            <div class="mb-2">
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-procedencia" checked>
+                                    <label class="form-check-label fw-semibold" for="sec-chk-procedencia">9. Procedencia (Escuelas / Deptos)</label>
+                                </div>
+                                <div class="ms-3 p-2 bg-light rounded border">
+                                    <div class="input-group input-group-sm mb-1" title="Cantidad de mejores aspirantes analizados">
+                                        <span class="input-group-text">Alumnos Top</span>
+                                        <input type="number" id="rep-proc-limite" class="form-control text-center" min="1" value="90">
+                                    </div>
+                                    <div class="input-group input-group-sm mb-1" title="Cantidad de escuelas mostradas en la tabla de ranking">
+                                        <span class="input-group-text">Tabla escuelas Top</span>
+                                        <input type="number" id="rep-proc-top-escuelas" class="form-control text-center" min="1" value="20">
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" id="rep-proc-aprobados3" checked>
+                                        <label class="form-check-label" for="rep-proc-aprobados3">Solo aprobados (3 áreas)</label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 10. Evolución -->
+                            <div class="mb-1">
+                                <div class="form-check mb-1">
+                                    <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-evolucion" checked>
+                                    <label class="form-check-label fw-semibold" for="sec-chk-evolucion">10. Cursillo vs Ingreso y Evolución</label>
+                                </div>
+                                <div class="ms-3 p-2 bg-light rounded border d-flex flex-column gap-1">
+                                    <div class="form-check mb-0">
+                                        <input class="form-check-input" type="checkbox" id="rep-evo-incluir-matriz" checked>
+                                        <label class="form-check-label fw-semibold" for="rep-evo-incluir-matriz">Incluir Mejores Evoluciones</label>
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">Top</span>
+                                        <input type="number" id="rep-evo-topn" class="form-control text-center" min="1" max="50" value="15">
+                                        <select id="rep-evo-modo" class="form-select">
+                                            <option value="1a3" selected>1º → 3º</option>
+                                            <option value="2a3">2º → 3º</option>
+                                        </select>
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" id="rep-evo-aprobados3" checked>
+                                        <label class="form-check-label" for="rep-evo-aprobados3">Sin desaprobados ni ausentes</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <button type="button" class="btn btn-outline-danger btn-sm w-100" id="btn-limpiar-observaciones">
+                            <i class="bi bi-eraser me-1"></i>Limpiar Observaciones del Recorte
+                        </button>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- PANEL DERECHO: VISTA PREVIA EN VIVO DEL DOCUMENTO -->
+            <section class="col-xl-9 col-lg-8">
+                <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+                    <span class="small fw-semibold text-secondary" id="reporte-estado-render">
+                        <i class="bi bi-eye me-1"></i>Vista previa interactiva lista
+                    </span>
+                    <span class="small text-muted">Las observaciones se guardan automáticamente por tipo de recorte.</span>
+                </div>
+
+                <div class="reporte-hoja-preview mx-auto p-4 p-md-5" id="reporte-preview-canvas">
+                    <div class="text-center text-muted py-5">
+                        <div class="spinner-border text-primary mb-2" role="status"></div>
+                        <div>Preparando vista previa del reporte...</div>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script type="module" src="../js/reporte-ui.js"></script>
+</body>
+
+</html>
