@@ -605,6 +605,23 @@
                                                 </div>
                                             </button>
                                         </li>
+                                        <li class="px-3 pb-2" id="wrap-orientacion-orden-merito" onclick="event.stopPropagation()">
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <span class="small text-muted" style="font-size: 0.73rem;">
+                                                    <i class="bi bi-aspect-ratio me-1"></i>Formato Orden de Mérito:
+                                                </span>
+                                                <div class="btn-group btn-group-sm" role="group" aria-label="Orientación del PDF de Orden de Mérito">
+                                                    <input type="radio" class="btn-check" name="orientacion-orden-merito" id="orientacion-merito-horizontal" value="l" checked disabled>
+                                                    <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-merito-horizontal" title="Hoja A4 Horizontal">
+                                                        Horizontal
+                                                    </label>
+                                                    <input type="radio" class="btn-check" name="orientacion-orden-merito" id="orientacion-merito-vertical" value="p" disabled>
+                                                    <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-merito-vertical" title="Hoja A4 Vertical">
+                                                        Vertical
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </li>
                                         <li>
                                             <button class="dropdown-item d-flex align-items-center gap-2 py-2 text-muted opacity-50"
                                                 id="btn-descargar-no-orden-merito-pdf"

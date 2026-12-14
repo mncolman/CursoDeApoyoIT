@@ -3281,6 +3281,15 @@ export function actualizarEstadoBotonesResultadosFinales() {
         }
     });
 
+    ['orientacion-merito-horizontal', 'orientacion-merito-vertical'].forEach((radioId) => {
+        const radio = document.getElementById(radioId);
+        if (radio) radio.disabled = !esModoCriterios;
+    });
+    const wrapOrientacion = document.getElementById('wrap-orientacion-orden-merito');
+    if (wrapOrientacion) {
+        wrapOrientacion.classList?.toggle('opacity-50', !esModoCriterios);
+    }
+
     return esModoCriterios;
 }
 
@@ -3471,18 +3480,22 @@ export function construirFilasNoAccedieronMerito(alumnos = [], esExamenOficial =
 }
 
 /**
- * Renderiza y descarga una planilla PDF institucional A4 horizontal reutilizando encabezado,
- * marca de agua opcional y pie en 3 secciones en todas las páginas.
+ * Renderiza y descarga una planilla PDF institucional A4 (horizontal o vertical) reutilizando
+ * encabezado, marca de agua opcional y pie de página en todas las hojas.
  */
 function generarPdfOficialResumenLandscape({
+    orientacion = 'l',
     tituloCargaSwal,
     tituloEncabezado,
     cabeceras,
     filas,
     columnStyles,
+    headFontSize,
+    bodyFontSize,
     didParseCell,
     textoPieIzquierdo,
     textoPieCentro,
+    lineasPieIzquierdo,
     nombreArchivo
 }) {
     if (!window.jspdf) {
@@ -3500,9 +3513,11 @@ function generarPdfOficialResumenLandscape({
 
     try {
         const { jsPDF } = window.jspdf;
-        const pdf = new jsPDF('l', 'mm', 'a4');
+        const esVertical = orientacion === 'p';
+        const pdf = new jsPDF(esVertical ? 'p' : 'l', 'mm', 'a4');
         const anchoHoja = pdf.internal.pageSize.getWidth();
         const altoHoja = pdf.internal.pageSize.getHeight();
+        const margenX = esVertical ? 10 : 12;
         const centroX = anchoHoja / 2;
         const incluirMarcaAgua = document.getElementById('chk-marca-agua-provisorios')?.checked ?? true;
 
@@ -3513,7 +3528,7 @@ function generarPdfOficialResumenLandscape({
         const dibujarMarcaAguaHoja = () => {
             if (!incluirMarcaAgua || typeof logoIT === 'undefined') return;
             if (typeof pdf.GState !== 'function') return;
-            const tamLogo = 108;
+            const tamLogo = esVertical ? 96 : 108;
             const xLogo = centroX - tamLogo / 2;
             const yLogo = ((29 + (altoHoja - 18)) / 2) - tamLogo / 2;
             pdf.saveGraphicsState();
@@ -3523,34 +3538,37 @@ function generarPdfOficialResumenLandscape({
         };
 
         const dibujarEncabezadoHoja = () => {
-            if (typeof logoIT !== 'undefined') pdf.addImage(logoIT, 'PNG', 12, 6, 18, 18);
-            if (typeof logoUNT !== 'undefined') pdf.addImage(logoUNT, 'PNG', anchoHoja - 27, 6, 15, 18);
+            const tamLogoIT = esVertical ? 16 : 18;
+            const anchoLogoUNT = esVertical ? 13 : 15;
+            const altoLogoUNT = esVertical ? 16 : 18;
+            if (typeof logoIT !== 'undefined') pdf.addImage(logoIT, 'PNG', margenX, 6, tamLogoIT, tamLogoIT);
+            if (typeof logoUNT !== 'undefined') pdf.addImage(logoUNT, 'PNG', anchoHoja - margenX - anchoLogoUNT, 6, anchoLogoUNT, altoLogoUNT);
 
             pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(19);
+            pdf.setFontSize(esVertical ? 17 : 19);
             pdf.setTextColor(0, 0, 0);
             pdf.text('INSTITUTO TÉCNICO', centroX, 12, { align: 'center' });
 
             pdf.setFont('times', 'italic');
-            pdf.setFontSize(12);
+            pdf.setFontSize(esVertical ? 11 : 12);
             pdf.setTextColor(0, 0, 0);
             pdf.text('Universidad Nacional de Tucumán', centroX, 17.5, { align: 'center' });
 
             pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(11);
+            pdf.setFontSize(esVertical ? 9.5 : 11);
             pdf.setTextColor(0, 48, 93);
             pdf.text(tituloEncabezado, centroX, 23.5, { align: 'center' });
 
             pdf.setDrawColor(180, 180, 180);
             pdf.setLineWidth(0.45);
-            pdf.line(12, 26.5, anchoHoja - 12, 26.5);
+            pdf.line(margenX, 26.5, anchoHoja - margenX, 26.5);
         };
 
         pdf.autoTable({
             head: cabeceras,
             body: filas,
             startY: 29,
-            margin: { top: 29, bottom: 18, left: 12, right: 12 },
+            margin: { top: 29, bottom: 18, left: margenX, right: margenX },
             theme: 'grid',
             showHead: 'everyPage',
             headStyles: {
@@ -3558,13 +3576,17 @@ function generarPdfOficialResumenLandscape({
                 textColor: [255, 255, 255],
                 halign: 'center',
                 valign: 'middle',
-                fontSize: 10,
-                cellPadding: { top: 1.5, bottom: 1.5, left: 1.8, right: 1.8 },
+                fontSize: headFontSize ?? (esVertical ? 8 : 10),
+                cellPadding: esVertical
+                    ? { top: 1.3, bottom: 1.3, left: 1.2, right: 1.2 }
+                    : { top: 1.5, bottom: 1.5, left: 1.8, right: 1.8 },
                 lineWidth: 0.2
             },
             styles: {
-                fontSize: 10,
-                cellPadding: { top: 1.1, bottom: 1.1, left: 1.8, right: 1.8 },
+                fontSize: bodyFontSize ?? (esVertical ? 8.5 : 10),
+                cellPadding: esVertical
+                    ? { top: 1.0, bottom: 1.0, left: 1.2, right: 1.2 }
+                    : { top: 1.1, bottom: 1.1, left: 1.8, right: 1.8 },
                 valign: 'middle',
                 lineColor: [210, 210, 210],
                 lineWidth: 0.1
@@ -3581,34 +3603,55 @@ function generarPdfOficialResumenLandscape({
         });
 
         const totalPaginas = pdf.getNumberOfPages();
+        const usarPieDosBloques = Array.isArray(lineasPieIzquierdo) && lineasPieIzquierdo.length > 0;
+
         for (let i = 1; i <= totalPaginas; i++) {
             pdf.setPage(i);
 
             pdf.setDrawColor(195, 195, 195);
             pdf.setLineWidth(0.3);
-            pdf.line(12, altoHoja - 16, anchoHoja - 12, altoHoja - 16);
+            pdf.line(margenX, altoHoja - 16, anchoHoja - margenX, altoHoja - 16);
 
-            pdf.setDrawColor(220, 220, 220);
-            pdf.setLineWidth(0.2);
-            pdf.line(120, altoHoja - 14.5, 120, altoHoja - 4.5);
-            pdf.line(224, altoHoja - 14.5, 224, altoHoja - 4.5);
+            if (usarPieDosBloques) {
+                const xSepPag = anchoHoja - margenX - 48;
+                pdf.setDrawColor(220, 220, 220);
+                pdf.setLineWidth(0.2);
+                pdf.line(xSepPag, altoHoja - 14.5, xSepPag, altoHoja - 4.5);
 
-            pdf.setFont('helvetica', 'italic');
-            pdf.setFontSize(8);
-            pdf.setTextColor(95, 95, 95);
-            const lineasSec1 = pdf.splitTextToSize(textoPieIzquierdo, 105);
-            pdf.text(lineasSec1, 12, altoHoja - 11.5);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(esVertical ? 7.8 : 8.2);
+                pdf.setTextColor(85, 85, 85);
+                lineasPieIzquierdo.forEach((linea, idxLinea) => {
+                    pdf.text(String(linea), margenX, altoHoja - 11.2 + idxLinea * 4.2);
+                });
 
-            pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(8);
-            pdf.setTextColor(85, 85, 85);
-            const lineasSec2 = pdf.splitTextToSize(textoPieCentro, 98);
-            pdf.text(lineasSec2, 123, altoHoja - 11.5);
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(esVertical ? 8 : 8.5);
+                pdf.setTextColor(90, 90, 90);
+                pdf.text(`Página ${i} - ${totalPaginas} (${fechaCreacion})`, anchoHoja - margenX, altoHoja - 9, { align: 'right' });
+            } else {
+                pdf.setDrawColor(220, 220, 220);
+                pdf.setLineWidth(0.2);
+                pdf.line(120, altoHoja - 14.5, 120, altoHoja - 4.5);
+                pdf.line(224, altoHoja - 14.5, 224, altoHoja - 4.5);
 
-            pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(8.5);
-            pdf.setTextColor(90, 90, 90);
-            pdf.text(`Página ${i} - ${totalPaginas} (${fechaCreacion})`, anchoHoja - 12, altoHoja - 9, { align: 'right' });
+                pdf.setFont('helvetica', 'italic');
+                pdf.setFontSize(8);
+                pdf.setTextColor(95, 95, 95);
+                const lineasSec1 = pdf.splitTextToSize(textoPieIzquierdo, 105);
+                pdf.text(lineasSec1, margenX, altoHoja - 11.5);
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(8);
+                pdf.setTextColor(85, 85, 85);
+                const lineasSec2 = pdf.splitTextToSize(textoPieCentro, 98);
+                pdf.text(lineasSec2, 123, altoHoja - 11.5);
+
+                pdf.setFont('helvetica', 'bold');
+                pdf.setFontSize(8.5);
+                pdf.setTextColor(90, 90, 90);
+                pdf.text(`Página ${i} - ${totalPaginas} (${fechaCreacion})`, anchoHoja - margenX, altoHoja - 9, { align: 'right' });
+            }
         }
 
         if (typeof Swal !== 'undefined') Swal.close();
@@ -3727,7 +3770,7 @@ function verificarModoCriteriosParaDescarga() {
  * Genera y descarga el PDF de Resultados Finales con Orden de Mérito correlativo (x°)
  * exclusivo para aspirantes que aprobaron las 3 áreas (>= 4), activo únicamente en modo `criterios_merito`.
  */
-export function descargarPlanillaResultadosFinalesPDF() {
+export function descargarPlanillaResultadosFinalesPDF(orientacionParam = null) {
     if (!verificarModoCriteriosParaDescarga()) return;
 
     const alumnos = Filtros.obtenerAlumnosFiltradosPorMerito(
@@ -3744,7 +3787,7 @@ export function descargarPlanillaResultadosFinalesPDF() {
         return;
     }
 
-    const { esExamenOficial, infoComision, sufijoArchivo } = obtenerContextoExportacionResumen();
+    const { esExamenOficial, sufijoArchivo } = obtenerContextoExportacionResumen();
     const filas = construirFilasResultadosFinalesMerito(alumnos, esExamenOficial);
 
     if (filas.length === 0) {
@@ -3754,12 +3797,25 @@ export function descargarPlanillaResultadosFinalesPDF() {
         return;
     }
 
-    generarPdfOficialResumenLandscape({
-        tituloCargaSwal: 'Generando Orden de Mérito Final PDF...',
-        tituloEncabezado: 'ORDEN DE MÉRITO - Exámenes de ingreso al ciclo lectivo 2027',
-        cabeceras: [['DNI', 'Apellido y Nombre', 'Nota Examen Matemática', 'Nota Examen Lengua', 'Nota Examen Dibujo', 'Promedio', 'Orden de Mérito']],
-        filas,
-        columnStyles: {
+    const orientacionSeleccionada = orientacionParam
+        || (typeof document !== 'undefined' ? document.querySelector?.('input[name="orientacion-orden-merito"]:checked')?.value : null)
+        || 'l';
+    const esVertical = orientacionSeleccionada === 'p';
+
+    // Anchos calculados al milímetro para priorizar "Apellido y Nombre" sin saltos de línea:
+    // Vertical A4 (190 mm útiles): 21 + 76 + 20 + 18 + 18 + 19 + 18 = 190 mm
+    // Horizontal A4 (273 mm útiles): 28 + 85 + 34 + 32 + 32 + 30 + 32 = 273 mm
+    const columnStyles = esVertical
+        ? {
+            0: { cellWidth: 21, halign: 'center' },
+            1: { cellWidth: 76, halign: 'left' },
+            2: { cellWidth: 20, halign: 'center' },
+            3: { cellWidth: 18, halign: 'center' },
+            4: { cellWidth: 18, halign: 'center' },
+            5: { cellWidth: 19, halign: 'center', fontStyle: 'bold' },
+            6: { cellWidth: 18, halign: 'center', fontStyle: 'bold', textColor: [0, 48, 93] }
+        }
+        : {
             0: { cellWidth: 28, halign: 'center' },
             1: { cellWidth: 85, halign: 'left' },
             2: { cellWidth: 34, halign: 'center' },
@@ -3767,10 +3823,24 @@ export function descargarPlanillaResultadosFinalesPDF() {
             4: { cellWidth: 32, halign: 'center' },
             5: { cellWidth: 30, halign: 'center', fontStyle: 'bold' },
             6: { cellWidth: 32, halign: 'center', fontStyle: 'bold', textColor: [0, 48, 93] }
-        },
-        textoPieIzquierdo: `Planilla definitiva de orden de mérito (${infoComision}). Total de aspirantes admitidos en nómina: ${filas.length}.`,
-        textoPieCentro: 'Criterio: nota mínima 4 (cuatro) en Matemática, Lengua y Dibujo. Orden correlativo por promedio descendente.',
-        nombreArchivo: `Orden_de_Merito_Resultados_Finales_2027_${sufijoArchivo}.pdf`
+        };
+
+    const sufijoOrientacion = esVertical ? 'Vertical' : 'Horizontal';
+
+    generarPdfOficialResumenLandscape({
+        orientacion: esVertical ? 'p' : 'l',
+        tituloCargaSwal: 'Generando Orden de Mérito Final PDF...',
+        tituloEncabezado: 'ORDEN DE MÉRITO - Exámenes de ingreso al ciclo lectivo 2027',
+        cabeceras: [['DNI', 'Apellido y Nombre', 'Nota Examen Matemática', 'Nota Examen Lengua', 'Nota Examen Dibujo', 'Promedio', 'Orden de Mérito']],
+        filas,
+        columnStyles,
+        headFontSize: esVertical ? 7.8 : 10,
+        bodyFontSize: esVertical ? 8.5 : 10,
+        lineasPieIzquierdo: [
+            'Planilla de orden de mérito definitiva, nota de aprobación >= 4',
+            'Se necesita aprobar en las 3 áreas para acceder al orden de mérito'
+        ],
+        nombreArchivo: `Orden_de_Merito_Resultados_Finales_2027_${sufijoOrientacion}_${sufijoArchivo}.pdf`
     });
 }
 
