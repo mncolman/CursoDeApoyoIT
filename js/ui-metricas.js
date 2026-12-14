@@ -3466,11 +3466,11 @@ export function construirFilasNoAccedieronMerito(alumnos = [], esExamenOficial =
 
         let motivo;
         if (ev.tieneAusente && ev.tieneDesaprobado) {
-            motivo = 'Ausente y desaprobado (< 4)';
+            motivo = 'Ausente y desaprobado';
         } else if (ev.tieneAusente) {
             motivo = 'Ausente en al menos un examen';
         } else {
-            motivo = 'Desaprobado en al menos un examen (< 4)';
+            motivo = 'Desaprobado en al menos un examen';
         }
 
         return [
