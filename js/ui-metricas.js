@@ -3281,14 +3281,19 @@ export function actualizarEstadoBotonesResultadosFinales() {
         }
     });
 
-    ['orientacion-merito-horizontal', 'orientacion-merito-vertical'].forEach((radioId) => {
+    [
+        'orientacion-merito-vertical',
+        'orientacion-merito-horizontal',
+        'orientacion-no-merito-vertical',
+        'orientacion-no-merito-horizontal'
+    ].forEach((radioId) => {
         const radio = document.getElementById(radioId);
         if (radio) radio.disabled = !esModoCriterios;
     });
-    const wrapOrientacion = document.getElementById('wrap-orientacion-orden-merito');
-    if (wrapOrientacion) {
-        wrapOrientacion.classList?.toggle('opacity-50', !esModoCriterios);
-    }
+    ['wrap-orientacion-orden-merito', 'wrap-orientacion-no-merito'].forEach((wrapId) => {
+        const wrap = document.getElementById(wrapId);
+        if (wrap) wrap.classList?.toggle('opacity-50', !esModoCriterios);
+    });
 
     return esModoCriterios;
 }
@@ -3799,7 +3804,7 @@ export function descargarPlanillaResultadosFinalesPDF(orientacionParam = null) {
 
     const orientacionSeleccionada = orientacionParam
         || (typeof document !== 'undefined' ? document.querySelector?.('input[name="orientacion-orden-merito"]:checked')?.value : null)
-        || 'l';
+        || 'p';
     const esVertical = orientacionSeleccionada === 'p';
 
     // Anchos calculados al milímetro para priorizar "Apellido y Nombre" sin saltos de línea:
@@ -3848,7 +3853,7 @@ export function descargarPlanillaResultadosFinalesPDF(orientacionParam = null) {
  * Genera y descarga el PDF separado con todos los aspirantes que no accedieron al orden de mérito
  * (nota < 4 o ausente en al menos un área), ordenado alfabéticamente.
  */
-export function descargarNoAccedieronMeritoPDF() {
+export function descargarNoAccedieronMeritoPDF(orientacionParam = null) {
     if (!verificarModoCriteriosParaDescarga()) return;
 
     const alumnos = Filtros.obtenerAlumnosFiltradosPorMerito(
@@ -3875,19 +3880,42 @@ export function descargarNoAccedieronMeritoPDF() {
         return;
     }
 
-    generarPdfOficialResumenLandscape({
-        tituloCargaSwal: 'Generando Nómina Fuera de Orden de Mérito...',
-        tituloEncabezado: 'NO ACCEDIERON AL ORDEN DE MÉRITO - Exámenes de ingreso al ciclo lectivo 2027',
-        cabeceras: [['DNI', 'Apellido y Nombre', 'Nota Examen Matemática', 'Nota Examen Lengua', 'Nota Examen Dibujo', 'Motivo / Estado']],
-        filas,
-        columnStyles: {
+    const orientacionSeleccionada = orientacionParam
+        || (typeof document !== 'undefined' ? document.querySelector?.('input[name="orientacion-no-orden-merito"]:checked')?.value : null)
+        || 'p';
+    const esVertical = orientacionSeleccionada === 'p';
+
+    // Vertical A4 (190 mm útiles): 21 + 62 + 18 + 16 + 16 + 57 = 190 mm
+    // Horizontal A4 (273 mm útiles): 28 + 81 + 34 + 32 + 32 + 66 = 273 mm
+    const columnStyles = esVertical
+        ? {
+            0: { cellWidth: 21, halign: 'center' },
+            1: { cellWidth: 62, halign: 'left' },
+            2: { cellWidth: 18, halign: 'center' },
+            3: { cellWidth: 16, halign: 'center' },
+            4: { cellWidth: 16, halign: 'center' },
+            5: { cellWidth: 57, halign: 'left', fontStyle: 'bold' }
+        }
+        : {
             0: { cellWidth: 28, halign: 'center' },
             1: { cellWidth: 81, halign: 'left' },
             2: { cellWidth: 34, halign: 'center' },
             3: { cellWidth: 32, halign: 'center' },
             4: { cellWidth: 32, halign: 'center' },
             5: { cellWidth: 66, halign: 'left', fontStyle: 'bold' }
-        },
+        };
+
+    const sufijoOrientacion = esVertical ? 'Vertical' : 'Horizontal';
+
+    generarPdfOficialResumenLandscape({
+        orientacion: esVertical ? 'p' : 'l',
+        tituloCargaSwal: 'Generando Nómina Fuera de Orden de Mérito...',
+        tituloEncabezado: 'NO ACCEDIERON AL ORDEN DE MÉRITO - Exámenes de ingreso al ciclo lectivo 2027',
+        cabeceras: [['DNI', 'Apellido y Nombre', 'Nota Examen Matemática', 'Nota Examen Lengua', 'Nota Examen Dibujo', 'Motivo / Estado']],
+        filas,
+        columnStyles,
+        headFontSize: esVertical ? 7.8 : 10,
+        bodyFontSize: esVertical ? 8.5 : 10,
         didParseCell: function (data) {
             if (data.section !== 'body') return;
             const texto = String(data.cell.raw ?? '');
@@ -3902,9 +3930,11 @@ export function descargarNoAccedieronMeritoPDF() {
                 data.cell.styles.textColor = texto.includes('Ausente') ? [180, 20, 20] : [140, 40, 40];
             }
         },
-        textoPieIzquierdo: `Nómina de aspirantes que no alcanzan los requisitos de ingreso (${infoComision}). Total listados: ${filas.length}.`,
-        textoPieCentro: 'Incluye aspirantes con al menos un área desaprobada (< 4) o ausente ("A"). Orden alfabético.',
-        nombreArchivo: `No_Accedieron_Orden_de_Merito_2027_${sufijoArchivo}.pdf`
+        lineasPieIzquierdo: [
+            `Nómina de aspirantes que no alcanzan los requisitos de ingreso (${infoComision}). Total listados: ${filas.length}.`,
+            'Incluye aspirantes con al menos un área desaprobada (< 4) o ausente ("A"). Orden alfabético.'
+        ],
+        nombreArchivo: `No_Accedieron_Orden_de_Merito_2027_${sufijoOrientacion}_${sufijoArchivo}.pdf`
     });
 }
 
