@@ -611,13 +611,13 @@
                                                     <i class="bi bi-aspect-ratio me-1"></i>Formato Orden de Mérito:
                                                 </span>
                                                 <div class="btn-group btn-group-sm" role="group" aria-label="Orientación del PDF de Orden de Mérito">
-                                                    <input type="radio" class="btn-check" name="orientacion-orden-merito" id="orientacion-merito-horizontal" value="l" checked disabled>
-                                                    <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-merito-horizontal" title="Hoja A4 Horizontal">
-                                                        Horizontal
-                                                    </label>
-                                                    <input type="radio" class="btn-check" name="orientacion-orden-merito" id="orientacion-merito-vertical" value="p" disabled>
+                                                    <input type="radio" class="btn-check" name="orientacion-orden-merito" id="orientacion-merito-vertical" value="p" checked disabled>
                                                     <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-merito-vertical" title="Hoja A4 Vertical">
                                                         Vertical
+                                                    </label>
+                                                    <input type="radio" class="btn-check" name="orientacion-orden-merito" id="orientacion-merito-horizontal" value="l" disabled>
+                                                    <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-merito-horizontal" title="Hoja A4 Horizontal">
+                                                        Horizontal
                                                     </label>
                                                 </div>
                                             </div>
@@ -636,6 +636,23 @@
                                                     </small>
                                                 </div>
                                             </button>
+                                        </li>
+                                        <li class="px-3 pb-2" id="wrap-orientacion-no-merito" onclick="event.stopPropagation()">
+                                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                                <span class="small text-muted" style="font-size: 0.73rem;">
+                                                    <i class="bi bi-aspect-ratio me-1"></i>Formato No Accedieron:
+                                                </span>
+                                                <div class="btn-group btn-group-sm" role="group" aria-label="Orientación del PDF de No Accedieron al Orden de Mérito">
+                                                    <input type="radio" class="btn-check" name="orientacion-no-orden-merito" id="orientacion-no-merito-vertical" value="p" checked disabled>
+                                                    <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-no-merito-vertical" title="Hoja A4 Vertical">
+                                                        Vertical
+                                                    </label>
+                                                    <input type="radio" class="btn-check" name="orientacion-no-orden-merito" id="orientacion-no-merito-horizontal" value="l" disabled>
+                                                    <label class="btn btn-outline-primary py-0 px-2" style="font-size: 0.72rem;" for="orientacion-no-merito-horizontal" title="Hoja A4 Horizontal">
+                                                        Horizontal
+                                                    </label>
+                                                </div>
+                                            </div>
                                         </li>
                                         <li class="px-3 pb-1" onclick="event.stopPropagation()">
                                             <div class="form-check form-switch mb-0">
