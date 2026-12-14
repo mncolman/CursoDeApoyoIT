@@ -152,7 +152,87 @@ export function renderNombreConAlertaSalud(asp) {
     `;
 }
 
-// --- 4. RENDERIZADO DINÁMICO DE LA TABLA DE ASPIRANTES---
+// --- 4. SKELETON Y RENDERIZADO DINÁMICO DE LA TABLA DE ASPIRANTES---
+/**
+ * Muestra un estado visual de carga (skeleton shimmer) en las tarjetas KPI
+ * y en la tabla principal de aspirantes mientras se descargan los datos frescos.
+ */
+export function mostrarSkeletonAspirantes(isExpandedView = false, cantidadFilas = 8) {
+    const dashTotal = document.getElementById('dashTotal');
+    const dashM = document.getElementById('dashM');
+    const dashF = document.getElementById('dashF');
+    if (dashTotal) dashTotal.innerHTML = '<span class="skeleton-shimmer-light skeleton-kpi"></span>';
+    if (dashM) dashM.innerHTML = '<span class="skeleton-shimmer skeleton-kpi"></span>';
+    if (dashF) dashF.innerHTML = '<span class="skeleton-shimmer-light skeleton-kpi"></span>';
+
+    const thead = document.getElementById('tabla-aspirantes-head');
+    const tbody = document.getElementById('tabla-aspirantes-body');
+    if (!thead || !tbody) return;
+
+    thead.innerHTML = '';
+    tbody.innerHTML = '';
+    tbody.setAttribute('aria-busy', 'true');
+
+    const trHead = document.createElement('tr');
+    if (isExpandedView) {
+        trHead.innerHTML = `
+            <th class="text-center" style="width: 52px;">Nº</th>
+            <th>Nº Insc.</th>
+            <th>Apellido y Nombre</th>
+            <th>DNI</th>
+            <th>Comisión</th>
+            <th>Depto.</th>
+            <th>Domicilio</th>
+            <th>Tutor (Principal)</th>
+            <th>Tutor (Alternativo)</th>
+            <th class="text-center">Acciones</th>
+        `;
+    } else {
+        trHead.innerHTML = `
+            <th class="text-center" style="width: 52px;">Nº</th>
+            <th>Apellido y Nombre</th>
+            <th>DNI</th>
+            <th>Comisión</th>
+            <th>Contacto Tutor</th>
+            <th class="text-center">Acciones</th>
+        `;
+    }
+    thead.appendChild(trHead);
+
+    const filas = [];
+    for (let i = 0; i < cantidadFilas; i++) {
+        const anchoNombre = i % 2 === 0 ? '175px' : '145px';
+        if (isExpandedView) {
+            filas.push(`
+                <tr class="skeleton-row">
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 48px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: ${anchoNombre};"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 90px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 130px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 115px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 115px;"></span></td>
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                </tr>
+            `);
+        } else {
+            filas.push(`
+                <tr class="skeleton-row">
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: ${anchoNombre};"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                </tr>
+            `);
+        }
+    }
+    tbody.innerHTML = filas.join('');
+}
+
 export function renderTable(data, isExpandedView, posiciones = null) {
     const thead = document.getElementById('tabla-aspirantes-head');
     const tbody = document.getElementById('tabla-aspirantes-body');
@@ -160,6 +240,7 @@ export function renderTable(data, isExpandedView, posiciones = null) {
     // Limpiamos la tabla
     thead.innerHTML = '';
     tbody.innerHTML = '';
+    tbody.removeAttribute('aria-busy');
 
     // 4A. Construir Encabezados según la vista
     const trHead = document.createElement('tr');
@@ -739,10 +820,10 @@ export function inicializarCalendario(eventosGlobales) {
 
 // --- archivo: ui.js ---
 export function configurarInterfazPorRol(usuario) {
-    // Cambiar la interfaz como si recién se hubieran logueado
-    document.getElementById('login-container').classList.add('d-none');
-    document.getElementById('app-container').classList.remove('d-none');
-    document.getElementById('userNameDisplay').textContent = `${usuario.nombre} (${usuario.rol})`;
+    const userDisplay = document.getElementById('userNameDisplay');
+    if (userDisplay && usuario) {
+        userDisplay.textContent = `${usuario.nombre} (${usuario.rol})`;
+    }
 
     // Lógica de Permisos de Interfaz
     // - Reporte Inscriptos (tabDashboard): visible para ADMI y COOR

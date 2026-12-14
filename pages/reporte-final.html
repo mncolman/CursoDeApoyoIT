@@ -11,6 +11,30 @@
     <link rel="stylesheet" href="../style.css">
     <link rel="icon" type="image/png" href="../logoIT.png">
 
+    <!-- Guardia síncrona anti-parpadeo -->
+    <script>
+        (function () {
+            try {
+                var raw = localStorage.getItem('sesionInstitutoTecnico');
+                if (!raw) { window.location.replace('../index.html'); return; }
+                var s = JSON.parse(raw);
+                var usr = s && (s.usuarioActual || s.usuario);
+                if (!s || !s.token || !usr || !usr.email || !s.expira || Date.now() > s.expira) {
+                    localStorage.removeItem('sesionInstitutoTecnico');
+                    window.location.replace('../index.html');
+                    return;
+                }
+                var rol = String(usr.rol || '').toUpperCase();
+                if (rol !== 'ADMI' && rol !== 'ADMIN') {
+                    window.location.replace('../home.html');
+                }
+            } catch (e) {
+                localStorage.removeItem('sesionInstitutoTecnico');
+                window.location.replace('../index.html');
+            }
+        })();
+    </script>
+
     <style>
         body {
             background-color: #e9eef5;

@@ -43,13 +43,16 @@ function escaparHtml(texto) {
 function verificarAccesoReporte() {
     const sesion = Auth.verificarSesionPrevia();
     if (!sesion.activa) {
-        window.location.href = '../index.html';
+        if (sesion.motivo === 'expirada') {
+            Auth.guardarMensajeLogin('Tu sesión expiró por inactividad. Ingresá nuevamente.');
+        }
+        window.location.replace('../index.html');
         return false;
     }
     const rol = (sesion.usuario?.rol || '').toUpperCase();
     if (rol !== 'ADMI' && rol !== 'ADMIN') {
         alert('Acceso restringido: El Generador de Reporte Final es exclusivo para Administradores.');
-        window.location.href = '../index.html';
+        window.location.replace('../home.html');
         return false;
     }
     return true;

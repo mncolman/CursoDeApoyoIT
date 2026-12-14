@@ -468,3 +468,62 @@ body {
     max-width: 100% !important;
     -webkit-overflow-scrolling: touch;
 }
+
+/* ==========================================================================
+   SKELETON LOADER (EFECTO SHIMMER PARA CARGA DE TABLAS Y KPIS)
+   ========================================================================== */
+@keyframes skeletonWave {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.skeleton-shimmer {
+    display: inline-block;
+    border-radius: 6px;
+    background: linear-gradient(90deg, #e5e9f0 25%, #f5f7fa 50%, #e5e9f0 75%);
+    background-size: 200% 100%;
+    animation: skeletonWave 1.35s ease-in-out infinite;
+    vertical-align: middle;
+}
+
+.skeleton-shimmer-light {
+    display: inline-block;
+    border-radius: 6px;
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.22) 25%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.22) 75%);
+    background-size: 200% 100%;
+    animation: skeletonWave 1.35s ease-in-out infinite;
+    vertical-align: middle;
+}
+
+.skeleton-kpi {
+    width: 56px;
+    height: 1.55rem;
+}
+
+.skeleton-line {
+    height: 13px;
+}
+
+.skeleton-line-sm {
+    height: 11px;
+}
+
+.skeleton-pill {
+    height: 22px;
+    border-radius: 999px;
+}
+
+.skeleton-btn {
+    width: 78px;
+    height: 26px;
+    border-radius: 6px;
+}
+
+.skeleton-row td {
+    padding-top: 0.72rem;
+    padding-bottom: 0.72rem;
+}

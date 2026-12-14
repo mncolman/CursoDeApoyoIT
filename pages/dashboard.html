@@ -17,6 +17,30 @@
     <link rel="stylesheet" href="../style.css">
     <link rel="icon" type="image/png" href="../logoIT.png">
 
+    <!-- Guardia síncrona anti-parpadeo: exige sesión activa y rol ADMI/ADMIN -->
+    <script>
+        (function () {
+            try {
+                var raw = localStorage.getItem('sesionInstitutoTecnico');
+                if (!raw) { window.location.replace('../index.html'); return; }
+                var s = JSON.parse(raw);
+                var usr = s && (s.usuarioActual || s.usuario);
+                if (!s || !s.token || !usr || !usr.email || !s.expira || Date.now() > s.expira) {
+                    localStorage.removeItem('sesionInstitutoTecnico');
+                    window.location.replace('../index.html');
+                    return;
+                }
+                var rol = String(usr.rol || '').toUpperCase();
+                if (rol !== 'ADMI' && rol !== 'ADMIN') {
+                    window.location.replace('../home.html');
+                }
+            } catch (e) {
+                localStorage.removeItem('sesionInstitutoTecnico');
+                window.location.replace('../index.html');
+            }
+        })();
+    </script>
+
 </head>
 
 <body>
@@ -27,7 +51,7 @@
         <div class="container-fluid">
 
             <!-- Logo y Título -->
-            <a class="navbar-brand d-flex align-items-center ms-2" href="#">
+            <a class="navbar-brand d-flex align-items-center ms-2" href="../home.html">
                 <img src="../logoIT.png" alt="Logo" style="height: 40px; width: auto;" class="me-2">
                 <span class="fw-bold" style="color: #073a86;">Sistema Curso de Apoyo</span>
             </a>
@@ -98,7 +122,7 @@
                         </li>
                         <li class="nav-item ms-lg-auto mt-2 mt-lg-0" role="presentation">
                             <a class="btn btn-outline-azul-institucional btn-sm text-start text-lg-center w-100 d-inline-flex align-items-center justify-content-start justify-content-lg-center py-2 py-lg-1 px-3 fw-bold"
-                                id="dashboard-tab" href="../index.html">
+                                id="dashboard-tab" href="../home.html">
                                 <i class="bi bi-arrow-left-circle me-1"></i> Volver a Aspirantes
                             </a>
                         </li>

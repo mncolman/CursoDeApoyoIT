@@ -275,8 +275,11 @@ function actualizarDashboardFiltrado() {
 function verificarAccesoDirectivo() {
     const sesion = Auth.verificarSesionPrevia();
     if (!sesion.activa) {
-        // Si no hay sesión activa en sessionStorage, rebota al login principal
-        window.location.href = '../index.html';
+        // Si no hay sesión activa o expiró, rebota al login principal
+        if (sesion.motivo === 'expirada') {
+            Auth.guardarMensajeLogin('Tu sesión expiró por inactividad. Ingresá nuevamente.');
+        }
+        window.location.replace('../index.html');
         return false;
     }
 
@@ -287,7 +290,7 @@ function verificarAccesoDirectivo() {
     if (rol !== 'ADMI' && rol !== 'ADMIN') {
         alert('Acceso restringido: El Reporte Estadístico es exclusivo para Administradores.');
         console.warn("Rol sin permiso para métricas:", usuario.rol);
-        window.location.href = '../index.html';
+        window.location.replace('../home.html');
         return false;
     }
 
@@ -300,10 +303,7 @@ function verificarAccesoDirectivo() {
     const btnCerrarSesion = document.getElementById('btnCerrarSesion');
     if (btnCerrarSesion) {
         btnCerrarSesion.addEventListener('click', () => {
-            sessionStorage.clear();
-            Auth.cerrarSesion(false);
-            localStorage.removeItem('token_sesion');
-            window.location.href = '../index.html';
+            Auth.cerrarSesion(true);
         });
     }
 
