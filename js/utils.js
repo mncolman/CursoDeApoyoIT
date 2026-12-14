@@ -1,5 +1,11 @@
 // Arriba de todo en tu archivo importamos los logos
 import { logoIT, logoUNT } from './assets.js';
+import {
+    filtrarAspirantesPorComisionReporte,
+    tieneAfeccionSaludValida,
+    formatearConteoConPorcentaje,
+    construirResumenComparativoComisiones
+} from './ui.js';
 
 export async function descargarPlanillaPDF(aspirantesFiltrados, comisionSeleccionada, tipoDescarga, esListadoCompleto = false) {
 
@@ -1859,6 +1865,286 @@ export async function descargarConstanciasEnZip(alumnos, configOrPlantilla) {
     } catch (error) {
         console.error('Error al generar ZIP de constancias:', error);
         Swal.fire('Error', 'Ocurrió un problema al generar el paquete ZIP de constancias.', 'error');
+        return false;
+    }
+}
+
+/**
+ * Genera y descarga el PDF del Reporte de Inscripciones tanto para la vista global
+ * (incluyendo cuadro comparativo por comisión) como para una comisión individual (incluyendo nómina).
+ */
+export function descargarReporteInscriptosPDF(aspirantesGlobales = [], comisionSeleccionada = '') {
+    const lista = filtrarAspirantesPorComisionReporte(aspirantesGlobales, comisionSeleccionada);
+    const comNorm = String(comisionSeleccionada ?? '').trim();
+
+    if (!lista || lista.length === 0) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('Atención', 'No hay aspirantes registrados para generar el reporte PDF.', 'warning');
+        } else {
+            alert('No hay aspirantes registrados para generar el reporte PDF.');
+        }
+        return false;
+    }
+
+    if (typeof window === 'undefined' || !window.jspdf) {
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('Error', 'No se encontró la librería jsPDF.', 'error');
+        }
+        return false;
+    }
+
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({ title: 'Generando Reporte PDF...', didOpen: () => { Swal.showLoading(); } });
+    }
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const anchoHoja = pdf.internal.pageSize.getWidth();
+        const altoHoja = pdf.internal.pageSize.getHeight();
+        const centroX = anchoHoja / 2;
+        const total = lista.length;
+
+        const fechaHoy = new Date().toLocaleDateString('es-AR', {
+            day: '2-digit', month: '2-digit', year: 'numeric'
+        });
+
+        const tituloPrincipal = comNorm
+            ? `REPORTE DE INSCRIPCIÓN - COMISIÓN ${comNorm}`
+            : 'REPORTE GENERAL DE INSCRIPCIONES - TODAS LAS COMISIONES';
+
+        if (typeof logoIT !== 'undefined') pdf.addImage(logoIT, 'PNG', 14, 8, 18, 18);
+        if (typeof logoUNT !== 'undefined') pdf.addImage(logoUNT, 'PNG', anchoHoja - 29, 8, 15, 18);
+
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(18);
+        pdf.setTextColor(0, 0, 0);
+        pdf.text('INSTITUTO TÉCNICO', centroX, 14, { align: 'center' });
+
+        pdf.setFont('times', 'italic');
+        pdf.setFontSize(11);
+        pdf.setTextColor(0, 0, 0);
+        pdf.text('Universidad Nacional de Tucumán', centroX, 19.5, { align: 'center' });
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(10.5);
+        pdf.setTextColor(0, 48, 93);
+        pdf.text(tituloPrincipal, centroX, 26, { align: 'center' });
+
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(8.5);
+        pdf.setTextColor(95, 95, 95);
+        pdf.text(`Aspirantes en recorte: ${total} | Emitido: ${fechaHoy}`, centroX, 31, { align: 'center' });
+
+        pdf.setDrawColor(180, 180, 180);
+        pdf.setLineWidth(0.45);
+        pdf.line(14, 34, anchoHoja - 14, 34);
+
+        const cantF = lista.filter(a => a.sexo?.trim().toUpperCase() === 'F').length;
+        const cantM = lista.filter(a => a.sexo?.trim().toUpperCase() === 'M').length;
+        const cantX = lista.filter(a => a.sexo?.trim().toUpperCase() === 'X').length;
+        const cantManana = lista.filter(a => a.turno_cursillo?.trim().toLowerCase() === '1º').length;
+        const cantTarde = lista.filter(a => a.turno_cursillo?.trim().toLowerCase() === '2º').length;
+        const cantSalud = lista.filter(tieneAfeccionSaludValida).length;
+
+        const resumenRows = [
+            ['Total de Aspirantes', String(total), '100,0%'],
+            ['1º Turno (17:00 - 18:20)', String(cantManana), formatearConteoConPorcentaje(cantManana, total).pctTexto],
+            ['2º Turno (18:50 - 20:10)', String(cantTarde), formatearConteoConPorcentaje(cantTarde, total).pctTexto],
+            ['Femenino', String(cantF), formatearConteoConPorcentaje(cantF, total).pctTexto],
+            ['Masculino', String(cantM), formatearConteoConPorcentaje(cantM, total).pctTexto],
+            ['Otros (X)', String(cantX), formatearConteoConPorcentaje(cantX, total).pctTexto],
+            ['Con Afecciones de Salud', String(cantSalud), formatearConteoConPorcentaje(cantSalud, total).pctTexto]
+        ];
+
+        pdf.autoTable({
+            head: [['Indicador de Inscripción', 'Cantidad', '%']],
+            body: resumenRows,
+            startY: 38,
+            margin: { top: 20, bottom: 16, left: 14, right: 14 },
+            theme: 'grid',
+            headStyles: { fillColor: [0, 48, 93], textColor: [255, 255, 255], halign: 'center', fontSize: 9 },
+            styles: { fontSize: 8.8, cellPadding: 2 },
+            alternateRowStyles: { fillColor: [244, 247, 251] },
+            columnStyles: {
+                0: { cellWidth: 112, fontStyle: 'bold' },
+                1: { cellWidth: 35, halign: 'center' },
+                2: { cellWidth: 35, halign: 'center', fontStyle: 'bold' }
+            }
+        });
+
+        let nextY = (pdf.lastAutoTable?.finalY ?? 85) + 7;
+
+        const agregarTituloBloque = (titulo) => {
+            if (nextY > altoHoja - 38) {
+                pdf.addPage();
+                nextY = 18;
+            }
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(10);
+            pdf.setTextColor(0, 48, 93);
+            pdf.text(titulo, 14, nextY);
+            nextY += 3;
+        };
+
+        if (!comNorm) {
+            const filasCom = construirResumenComparativoComisiones(aspirantesGlobales);
+            agregarTituloBloque('Cuadro Comparativo por Comisión');
+            pdf.autoTable({
+                head: [['Comisión', 'Turno', 'Total', '% Padrón', 'Masc.', 'Fem.', 'Otros', 'Salud']],
+                body: filasCom.map((c) => [
+                    c.esSinAsignar ? 'Sin asignar' : `Comisión ${c.comision}`,
+                    c.turnoTexto,
+                    String(c.total),
+                    c.pctTexto,
+                    String(c.masculinos),
+                    String(c.femeninos),
+                    String(c.otros),
+                    String(c.conSalud)
+                ]),
+                startY: nextY,
+                margin: { top: 20, bottom: 16, left: 14, right: 14 },
+                theme: 'grid',
+                showHead: 'everyPage',
+                headStyles: { fillColor: [0, 48, 93], textColor: [255, 255, 255], halign: 'center', fontSize: 8.5 },
+                styles: { fontSize: 8.3, cellPadding: 1.8, halign: 'center' },
+                alternateRowStyles: { fillColor: [244, 247, 251] },
+                columnStyles: {
+                    0: { halign: 'left', fontStyle: 'bold', cellWidth: 38 },
+                    1: { cellWidth: 26 },
+                    2: { cellWidth: 18, fontStyle: 'bold' },
+                    3: { cellWidth: 22 },
+                    4: { cellWidth: 20 },
+                    5: { cellWidth: 20 },
+                    6: { cellWidth: 18 },
+                    7: { cellWidth: 20 }
+                }
+            });
+            nextY = (pdf.lastAutoTable?.finalY ?? nextY + 20) + 7;
+        }
+
+        const agruparConteo = (campo) => {
+            const conteo = lista.reduce((acc, a) => {
+                const clave = a[campo] ? String(a[campo]).trim().toUpperCase() : 'NO ESPECIFICADO';
+                acc[clave] = (acc[clave] || 0) + 1;
+                return acc;
+            }, {});
+            return Object.entries(conteo)
+                .sort((a, b) => b[1] - a[1])
+                .map(([nombre, cant]) => [nombre, String(cant), formatearConteoConPorcentaje(cant, total).pctTexto]);
+        };
+
+        const filasDeptos = agruparConteo('departamento');
+        agregarTituloBloque('Distribución por Departamento');
+        pdf.autoTable({
+            head: [['Departamento', 'Cantidad', '%']],
+            body: filasDeptos,
+            startY: nextY,
+            margin: { top: 20, bottom: 16, left: 14, right: 14 },
+            theme: 'grid',
+            showHead: 'everyPage',
+            headStyles: { fillColor: [0, 48, 93], textColor: [255, 255, 255], halign: 'center', fontSize: 8.5 },
+            styles: { fontSize: 8.3, cellPadding: 1.8 },
+            alternateRowStyles: { fillColor: [244, 247, 251] },
+            columnStyles: {
+                0: { cellWidth: 112, fontStyle: 'bold' },
+                1: { cellWidth: 35, halign: 'center' },
+                2: { cellWidth: 35, halign: 'center' }
+            }
+        });
+        nextY = (pdf.lastAutoTable?.finalY ?? nextY + 20) + 7;
+
+        const filasColegios = agruparConteo('colegio');
+        agregarTituloBloque('Distribución por Establecimiento Escolar');
+        pdf.autoTable({
+            head: [['Establecimiento Escolar', 'Cantidad', '%']],
+            body: filasColegios,
+            startY: nextY,
+            margin: { top: 20, bottom: 16, left: 14, right: 14 },
+            theme: 'grid',
+            showHead: 'everyPage',
+            headStyles: { fillColor: [0, 48, 93], textColor: [255, 255, 255], halign: 'center', fontSize: 8.5 },
+            styles: { fontSize: 8.1, cellPadding: 1.7 },
+            alternateRowStyles: { fillColor: [244, 247, 251] },
+            columnStyles: {
+                0: { cellWidth: 112 },
+                1: { cellWidth: 35, halign: 'center' },
+                2: { cellWidth: 35, halign: 'center' }
+            }
+        });
+        nextY = (pdf.lastAutoTable?.finalY ?? nextY + 20) + 7;
+
+        if (comNorm) {
+            const nominaOrdenada = [...lista].sort((a, b) => {
+                const cmpAp = String(a?.apellido || '').localeCompare(String(b?.apellido || ''), 'es', { sensitivity: 'base' });
+                if (cmpAp !== 0) return cmpAp;
+                return String(a?.nombre || '').localeCompare(String(b?.nombre || ''), 'es', { sensitivity: 'base' });
+            });
+
+            agregarTituloBloque(`Nómina Alfabética de Aspirantes — Comisión ${comNorm}`);
+            pdf.autoTable({
+                head: [['Nº', 'Insc.', 'DNI', 'Apellido y Nombre', 'Sexo', 'Turno', 'Colegio', 'Salud']],
+                body: nominaOrdenada.map((a, idx) => {
+                    const ap = String(a.apellido || '').trim().toUpperCase();
+                    const nom = String(a.nombre || '').trim();
+                    const nombreCompleto = (ap && nom) ? `${ap}, ${nom}` : (ap || nom || '-');
+                    const saludTxt = tieneAfeccionSaludValida(a) ? String(a.enfermedad).trim() : 'No';
+                    return [
+                        String(idx + 1),
+                        String(a.id_inscripcion || '-'),
+                        formatearDniConPuntos(a.dni),
+                        nombreCompleto,
+                        String(a.sexo || '-').trim().toUpperCase(),
+                        String(a.turno_cursillo || '-').trim(),
+                        String(a.colegio || '-').trim(),
+                        saludTxt
+                    ];
+                }),
+                startY: nextY,
+                margin: { top: 20, bottom: 16, left: 14, right: 14 },
+                theme: 'grid',
+                showHead: 'everyPage',
+                headStyles: { fillColor: [0, 48, 93], textColor: [255, 255, 255], halign: 'center', fontSize: 8 },
+                styles: { fontSize: 7.7, cellPadding: 1.5, valign: 'middle' },
+                alternateRowStyles: { fillColor: [244, 247, 251] },
+                columnStyles: {
+                    0: { cellWidth: 9, halign: 'center' },
+                    1: { cellWidth: 15, halign: 'center' },
+                    2: { cellWidth: 22, halign: 'center' },
+                    3: { cellWidth: 46, fontStyle: 'bold' },
+                    4: { cellWidth: 12, halign: 'center' },
+                    5: { cellWidth: 14, halign: 'center' },
+                    6: { cellWidth: 42 },
+                    7: { cellWidth: 22 }
+                }
+            });
+        }
+
+        const totalPaginas = pdf.getNumberOfPages();
+        for (let i = 1; i <= totalPaginas; i++) {
+            pdf.setPage(i);
+            pdf.setDrawColor(200, 200, 200);
+            pdf.setLineWidth(0.3);
+            pdf.line(14, altoHoja - 13, anchoHoja - 14, altoHoja - 13);
+
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(8);
+            pdf.setTextColor(110, 110, 110);
+            pdf.text(`Instituto Técnico - UNT | Reporte de Inscripciones (${fechaHoy})`, 14, altoHoja - 8);
+            pdf.text(`Página ${i} de ${totalPaginas}`, anchoHoja - 14, altoHoja - 8, { align: 'right' });
+        }
+
+        if (typeof Swal !== 'undefined') Swal.close();
+        const nombreArchivo = comNorm
+            ? `Reporte_Inscripcion_Comision_${comNorm.replace(/\s+/g, '_')}.pdf`
+            : 'Reporte_General_Inscripciones_Todas_las_Comisiones.pdf';
+        pdf.save(nombreArchivo);
+        return true;
+    } catch (error) {
+        console.error('Error al generar Reporte de Inscripciones PDF:', error);
+        if (typeof Swal !== 'undefined') {
+            Swal.fire('Error', `Ocurrió un error al generar el PDF: ${error.message}`, 'error');
+        }
         return false;
     }
 }

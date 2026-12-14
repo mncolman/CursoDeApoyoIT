@@ -149,9 +149,43 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
 
+    const obtenerAspirantesReporteInscriptosActual = () => {
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        return UI.filtrarAspirantesPorComisionReporte(aspirantesGlobales, comisionReporte);
+    };
+
+    document.getElementById('filterComisionDashboard')?.addEventListener('change', (e) => {
+        UI.renderizarDashboardGeneral(aspirantesGlobales, e.target.value);
+    });
+
+    document.getElementById('btnDescargarResumenInscriptosPDF')?.addEventListener('click', () => {
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        Utils.descargarReporteInscriptosPDF(aspirantesGlobales, comisionReporte);
+    });
+
+    document.getElementById('btnVolverTodasComisionesReporte')?.addEventListener('click', () => {
+        const select = document.getElementById('filterComisionDashboard');
+        if (select) select.value = '';
+        UI.renderizarDashboardGeneral(aspirantesGlobales, '');
+    });
+
+    document.getElementById('tbodyComparativoComisionesReporte')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-filtrar-comision-reporte');
+        if (!btn) return;
+        const com = btn.dataset.comision || '';
+        const select = document.getElementById('filterComisionDashboard');
+        if (select) select.value = com;
+        UI.renderizarDashboardGeneral(aspirantesGlobales, com);
+    });
+
+    document.getElementById('tbodyNominadoComisionReporte')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-abrir-ficha');
+        if (!btn) return;
+        UI.abrirFicha(aspirantesGlobales, btn.dataset.id);
+    });
+
     document.getElementById('btnDescargarSalud').addEventListener('click', () => {
-        // Si ya tenés la lista filtrada guardada en memoria, se la pasás directo
-        const alumnosConSalud = aspirantesGlobales.filter(a => (a.enfermedad).trim() !== '');
+        const alumnosConSalud = obtenerAspirantesReporteInscriptosActual().filter(UI.tieneAfeccionSaludValida);
         Utils.descargarPlanillaSaludPDF(alumnosConSalud);
     });
 
@@ -713,10 +747,9 @@ const obtenerFormatoElegido = () => {
 
     // 1. Clic en el Ojito del Dashboard
     document.getElementById('btnVerListaSalud').addEventListener('click', () => {
-
-        // A. Filtramos la lista global (asumimos enfermedad distinta de vacío)
-        // Agregamos trim() para ignorar celdas que solo tengan espacios
-        const alumnosConSalud = aspirantesGlobales.filter(a => a.enfermedad && a.enfermedad.trim() !== "");
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        const alumnosEnComision = UI.filtrarAspirantesPorComisionReporte(aspirantesGlobales, comisionReporte);
+        const alumnosConSalud = alumnosEnComision.filter(UI.tieneAfeccionSaludValida);
 
         // B. Mandamos a dibujar al UI
         UI.renderModalSalud(alumnosConSalud);
@@ -1087,7 +1120,9 @@ function arrancarInterfazBase() {
     if (!usuarioActual) return;
 
     if (usuarioActual.rol === 'ADMI' || usuarioActual.rol === 'COOR') {
-        UI.renderizarDashboardGeneral(aspirantesGlobales);
+        UI.inicializarFiltroComisiones(aspirantesGlobales, 'filterComisionDashboard');
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        UI.renderizarDashboardGeneral(aspirantesGlobales, comisionReporte);
     }
 
     UI.inicializarFiltroComisiones(aspirantesGlobales, 'filterComision');

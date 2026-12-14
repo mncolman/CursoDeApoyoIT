@@ -322,8 +322,8 @@
 
 
                         <!-- TABLA -->
-                        <div class="table-responsive">
-                            <table class="table table-hover table-bordered align-middle text-nowrap">
+                        <div class="table-responsive tabla-aspirantes-scroll">
+                            <table class="table table-hover table-bordered align-middle text-nowrap mb-0">
                                 <thead class="table-light" id="tabla-aspirantes-head">
                                     <tr>
                                         <th class="text-center" style="width: 52px;">Nº</th>
@@ -685,7 +685,26 @@
 
                 <!-- PESTAÑA: Dashboard General -->
                 <article class="tab-pane fade px-3 px-md-0" id="dashboard" role="tabpanel">
-                    <h4 class="texto_azul_institucional mb-4 mt-2"><i class="bi bi-pie-chart-fill me-2"></i>Reporte General de Inscripciones</h4>
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 mt-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h4 class="texto_azul_institucional mb-0"><i class="bi bi-pie-chart-fill me-2"></i>Reporte General de Inscripciones</h4>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1"
+                                id="badgeComisionReporteInscriptos">Todas las Comisiones</span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <label for="filterComisionDashboard" class="small fw-semibold text-secondary mb-0 text-nowrap">
+                                <i class="bi bi-funnel me-1 text-primary"></i>Comisión:
+                            </label>
+                            <select id="filterComisionDashboard" class="form-select form-select-sm shadow-xs w-auto" style="min-width: 210px;"
+                                aria-label="Filtrar reporte de inscripciones por comisión">
+                                <option value="">Todas las Comisiones</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-azul-institucional-inverso shadow-xs text-nowrap"
+                                id="btnDescargarResumenInscriptosPDF" title="Descargar resumen del reporte en PDF">
+                                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Resumen PDF
+                            </button>
+                        </div>
+                    </div>
 
                     <div class="row g-3">
                         <!-- Métrica Total -->
@@ -705,11 +724,17 @@
                                     <h6 class="text-uppercase fw-bold text-muted mb-3">Distribución por Turno</h6>
                                     <div class="d-flex justify-content-between align-items-center mb-2">
                                         <span class="fs-5">1º Turno 17:00 - 18:20</span>
-                                        <h3 class="fw-bold text-dark mb-0" id="dashGlobalManana">0</h3>
+                                        <div class="d-flex align-items-baseline gap-2">
+                                            <h3 class="fw-bold text-dark mb-0" id="dashGlobalManana">0</h3>
+                                            <small class="text-muted fw-semibold" id="dashGlobalMananaPct">0,0%</small>
+                                        </div>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center">
                                         <span class="fs-5">2º Turno 18:50 - 20:10</span>
-                                        <h3 class="fw-bold text-dark mb-0" id="dashGlobalTarde">0</h3>
+                                        <div class="d-flex align-items-baseline gap-2">
+                                            <h3 class="fw-bold text-dark mb-0" id="dashGlobalTarde">0</h3>
+                                            <small class="text-muted fw-semibold" id="dashGlobalTardePct">0,0%</small>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -723,16 +748,16 @@
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <span>Femenino</span>
                                         <span class="badge rounded-pill fs-6" id="dashGlobalF"
-                                            style="background-color: #c00505;">0</span>
+                                            style="background-color: #c00505;">0 (0,0%)</span>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center mb-1">
                                         <span>Masculino</span>
                                         <span class="badge rounded-pill fs-6" id="dashGlobalM"
-                                            style="background-color: #073a86;">0</span>
+                                            style="background-color: #073a86;">0 (0,0%)</span>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center">
                                         <span>Otros (X)</span>
-                                        <span class="badge bg-dark rounded-pill fs-6" id="dashGlobalX">0</span>
+                                        <span class="badge bg-dark rounded-pill fs-6" id="dashGlobalX">0 (0,0%)</span>
                                     </div>
                                 </div>
                             </div>
@@ -796,13 +821,91 @@
                                     </div>
                                     <!-- Contador grande -->
                                     <p class="card-text display-4 fw-bold mt-3 mb-0" id="dashSaludTotal">0</p>
+                                    <small class="d-block mt-1 opacity-75 fw-semibold" id="dashSaludPct">0,0% del recorte</small>
                                 </div>
                             </div>
                         </div>
 
                     </section>
 
+                    <!-- ========================================================= -->
+                    <!-- FILA 3A: CUADRO COMPARATIVO POR COMISIÓN (VISTA GENERAL)  -->
+                    <!-- ========================================================= -->
+                    <section class="mt-4" id="seccionComparativaComisionesReporte">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <h6 class="mb-0 fw-bold text-uppercase small" style="color: #073a86;">
+                                    <i class="bi bi-diagram-3-fill me-1"></i> Cuadro Comparativo por Comisión
+                                </h6>
+                                <span class="badge bg-light text-dark border" id="badgeTotalComisionesReporte">0 comisiones</span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive" style="max-height: 55vh; overflow-y: auto;">
+                                    <table class="table table-striped table-hover align-middle mb-0 text-nowrap">
+                                        <thead class="table-azul-institucional sticky-top" style="z-index: 5;">
+                                            <tr>
+                                                <th>Comisión</th>
+                                                <th class="text-center">Turno</th>
+                                                <th class="text-center">Total (% Padrón)</th>
+                                                <th class="text-center">Masculino</th>
+                                                <th class="text-center">Femenino</th>
+                                                <th class="text-center">Otros (X)</th>
+                                                <th class="text-center">Alertas Salud</th>
+                                                <th class="text-center">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyComparativoComisionesReporte">
+                                            <tr>
+                                                <td colspan="8" class="text-center text-muted py-4">Cargando comparativa de comisiones...</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
 
+                    <!-- ========================================================= -->
+                    <!-- FILA 3B: LISTADO NOMINADO RÁPIDO (COMISIÓN INDIVIDUAL)    -->
+                    <!-- ========================================================= -->
+                    <section class="mt-4 d-none" id="seccionNominadaComisionReporte">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <h6 class="mb-0 fw-bold text-uppercase small" style="color: #073a86;" id="tituloNominadoComisionReporte">
+                                        <i class="bi bi-people-fill me-1"></i> Listado Nominado
+                                    </h6>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="badgeConteoNominadoComision">0 aspirantes</span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnVolverTodasComisionesReporte">
+                                    <i class="bi bi-arrow-left me-1"></i>Ver todas las comisiones
+                                </button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive" style="max-height: 60vh; overflow-y: auto;">
+                                    <table class="table table-striped table-hover align-middle mb-0 text-nowrap">
+                                        <thead class="table-azul-institucional sticky-top" style="z-index: 5;">
+                                            <tr>
+                                                <th class="text-center" style="width: 48px;">Nº</th>
+                                                <th>Nº Insc.</th>
+                                                <th>Apellido y Nombre</th>
+                                                <th>DNI</th>
+                                                <th class="text-center">Turno</th>
+                                                <th>Colegio / Depto.</th>
+                                                <th>Contacto Tutor</th>
+                                                <th class="text-center">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyNominadoComisionReporte">
+                                            <tr>
+                                                <td colspan="8" class="text-center text-muted py-4">Seleccioná una comisión para ver su nómina.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
 
                 </article>
 
