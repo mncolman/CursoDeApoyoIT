@@ -148,34 +148,45 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
     });
 
-    // Listeners para descargar el listado de calificaciones desde el subtab Resumen (respetando filtros activos)
-    document.getElementById('btn-descargar-resumen-principal')?.addEventListener('click', () => {
-        UImetrics.descargarListadoNotasResumen('pdf');
+    // Modal y listeners para descargar el listado de calificaciones desde el subtab Resumen (respetando filtros activos)
+    const cerrarModalDescargaResumen = () => {
+        const modalEl = document.getElementById('modalDescargaResumen');
+        if (modalEl && typeof bootstrap !== 'undefined') {
+            bootstrap.Modal.getInstance(modalEl)?.hide();
+        }
+    };
+    document.getElementById('modalDescargaResumen')?.addEventListener('show.bs.modal', () => {
+        UImetrics.actualizarEstadoBotonesResultadosFinales();
     });
-    document.getElementById('btn-descargar-resumen-pdf')?.addEventListener('click', () => {
-        UImetrics.descargarListadoNotasResumen('pdf');
+    document.getElementById('btn-descargar-resumen-actual')?.addEventListener('click', () => {
+        const formato = document.getElementById('formatoResumenExcel')?.checked ? 'excel' : 'pdf';
+        cerrarModalDescargaResumen();
+        UImetrics.descargarListadoNotasResumen(formato);
     });
     document.getElementById('btn-descargar-resumen-alfabetico-pdf')?.addEventListener('click', () => {
+        cerrarModalDescargaResumen();
         UImetrics.descargarListadoAlfabeticoResumenPDF();
     });
     UImetrics.actualizarEstadoBotonesResultadosFinales();
     document.getElementById('btn-descargar-resultados-finales-pdf')?.addEventListener('click', () => {
+        cerrarModalDescargaResumen();
         UImetrics.descargarPlanillaResultadosFinalesPDF();
     });
     document.getElementById('btn-descargar-no-orden-merito-pdf')?.addEventListener('click', () => {
+        cerrarModalDescargaResumen();
         UImetrics.descargarNoAccedieronMeritoPDF();
     });
     document.getElementById('btn-descargar-revision-matematica-pdf')?.addEventListener('click', () => {
+        cerrarModalDescargaResumen();
         UImetrics.descargarPlanillaRevisionDocenteTutorPDF('matematica');
     });
     document.getElementById('btn-descargar-revision-lengua-pdf')?.addEventListener('click', () => {
+        cerrarModalDescargaResumen();
         UImetrics.descargarPlanillaRevisionDocenteTutorPDF('lengua');
     });
     document.getElementById('btn-descargar-revision-dibujo-pdf')?.addEventListener('click', () => {
+        cerrarModalDescargaResumen();
         UImetrics.descargarPlanillaRevisionDocenteTutorPDF('dibujo');
-    });
-    document.getElementById('btn-descargar-resumen-excel')?.addEventListener('click', () => {
-        UImetrics.descargarListadoNotasResumen('excel');
     });
 
     // Carga automática al abrir dashboard.html
