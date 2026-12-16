@@ -914,10 +914,11 @@ export function renderizarTablaMerito(alumnos) {
         const notaLen = formatearNotaResumen(examen, 'lengua');
         const notaDib = formatearNotaResumen(examen, 'dibujo');
 
-        // En modo criterios: numeración ascendente correlativa (sin orden de mérito)
+        // En modo criterios conserva posición fija de orden de mérito; en modo promedios enumera 1..N dinámicamente
+        const posFijaMerito = alumno.posicionCriterioMerito ?? alumno.ordenMerito ?? (idx + 1);
         const puestoBadge = esModoCriterios
-            ? `<span class="badge bg-light text-dark border">${idx + 1}</span>`
-            : `<span class="badge bg-light text-dark border">#${alumno.ordenMerito}</span>`;
+            ? `<span class="badge bg-light text-dark border">#${posFijaMerito}</span>`
+            : `<span class="badge bg-light text-dark border">${idx + 1}</span>`;
 
         // Datos del alumno
         const apellido = alumno['Apellido/s del alumno'] || alumno.apellido || '';
@@ -3062,7 +3063,7 @@ function exportarResumenCSV(alumnos, nombreEtapa, comisionFiltro, esExamenOficia
         }
 
         return [
-            esModoCriterios ? (idx + 1) : a.ordenMerito,
+            esModoCriterios ? (a.posicionCriterioMerito ?? a.ordenMerito ?? (idx + 1)) : (idx + 1),
             nombreCompleto,
             com,
             notaMat,
@@ -3110,7 +3111,7 @@ function exportarResumenPDF(alumnos, nombreEtapa, infoComision, esExamenOficial 
         const anchoHoja = pdf.internal.pageSize.getWidth();
         const centroX = anchoHoja / 2;
 
-        const cabeceras = [[esModoCriterios ? 'Nº' : '#', 'Apellido y Nombre', 'Comisión', 'Matemática', 'Lengua', 'Dibujo', 'Promedio']];
+        const cabeceras = [[esModoCriterios ? '#' : 'Nº', 'Apellido y Nombre', 'Comisión', 'Matemática', 'Lengua', 'Dibujo', 'Promedio']];
         const formatearNota = (ex, materia) => {
             if (!esPresenteEnMateriaResumen(ex, materia, esExamenOficial)) {
                 return esExamenOficial ? 'A' : '-';
@@ -3140,7 +3141,7 @@ function exportarResumenPDF(alumnos, nombreEtapa, infoComision, esExamenOficial 
             }
 
             return [
-                esModoCriterios ? (idx + 1) : a.ordenMerito,
+                esModoCriterios ? (a.posicionCriterioMerito ?? a.ordenMerito ?? (idx + 1)) : (idx + 1),
                 nombreCompleto,
                 com,
                 notaMat,
