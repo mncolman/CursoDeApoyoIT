@@ -13,7 +13,6 @@ import {
     generarGraficoComisiones3Etapas,
     generarGraficoRadarDocentesEtapa,
     generarGraficoRadarDocentesSuperpuesto,
-    generarGraficoProcedencia,
     generarGraficoCurvaEvolucion,
     construirSvgVennReporte,
     generarImagenVennDataUrl
@@ -43,13 +42,16 @@ function escaparHtml(texto) {
 function verificarAccesoReporte() {
     const sesion = Auth.verificarSesionPrevia();
     if (!sesion.activa) {
-        window.location.href = '../index.html';
+        if (sesion.motivo === 'expirada') {
+            Auth.guardarMensajeLogin('Tu sesión expiró por inactividad. Ingresá nuevamente.');
+        }
+        window.location.replace('../index.html');
         return false;
     }
     const rol = (sesion.usuario?.rol || '').toUpperCase();
     if (rol !== 'ADMI' && rol !== 'ADMIN') {
         alert('Acceso restringido: El Generador de Reporte Final es exclusivo para Administradores.');
-        window.location.href = '../index.html';
+        window.location.replace('../home.html');
         return false;
     }
     return true;
@@ -225,6 +227,7 @@ function imgHtml(dataUrl, alt) {
 async function generarImagenesReporte(datos, config) {
     const imgs = {
         vennPng: null,
+        vennEtapas: { es: null, ee: null, of: null },
         radares: {},
         distribuciones: {},
         enunciados: {},
@@ -236,7 +239,14 @@ async function generarImagenesReporte(datos, config) {
 
     const sedes = config.secciones;
     if (sedes.resumen) {
-        imgs.vennPng = await generarImagenVennDataUrl(datos.resumen.venn.general);
+        const vpe = datos.resumen.vennPorEtapa || {};
+        const [pngES, pngEE, pngOF] = await Promise.all([
+            vpe.es?.general ? generarImagenVennDataUrl(vpe.es.general) : Promise.resolve(null),
+            vpe.ee?.general ? generarImagenVennDataUrl(vpe.ee.general) : Promise.resolve(null),
+            generarImagenVennDataUrl(vpe.of?.general || datos.resumen.venn.general)
+        ]);
+        imgs.vennEtapas = { es: pngES, ee: pngEE, of: pngOF };
+        imgs.vennPng = pngOF;
     }
 
     if (sedes.radares) {
@@ -288,11 +298,6 @@ async function generarImagenesReporte(datos, config) {
         });
     }
 
-    if (sedes.procedencia) {
-        imgs.procedencia.escuelas = generarGraficoProcedencia(datos.procedenciaTop90.escuelas.top10, 'Top Escuelas de Procedencia');
-        imgs.procedencia.departamentos = generarGraficoProcedencia(datos.procedenciaTop90.departamentos.top10, 'Procedencia por Departamento');
-    }
-
     if (sedes.evolucion) {
         imgs.curvaEvolucion = generarGraficoCurvaEvolucion(datos.evolucionCursilloVsIngreso.curva);
     }
@@ -320,12 +325,41 @@ function construirSeccionesHtml(datos, config, imgs) {
 
     if (s.resumen) {
         const r = datos.resumen;
-        const vg = r.venn.general;
-        const vm = r.venn.varones;
-        const vf = r.venn.mujeres;
         const pct = (part, tot) => tot > 0 ? `${((part / tot) * 100).toFixed(1)}%` : '0.0%';
+        const vpe = r.vennPorEtapa || { es: r.venn, ee: r.venn, of: r.venn };
 
-        pushSec('resumen', 'Resumen General e Intersección de Aprobados', `
+        const renderBloqueVennEtapa = (tituloEtapa, colorBorde, vennEtapa) => {
+            const vg = vennEtapa?.general || { soloLengua: 0, soloMatematica: 0, soloDibujo: 0, lenguaYMatematica: 0, lenguaYDibujo: 0, matematicaYDibujo: 0, lasTres: 0, ninguna: 0, total: 0 };
+            const vm = vennEtapa?.varones || { lasTres: 0, total: 0 };
+            const vf = vennEtapa?.mujeres || { lasTres: 0, total: 0 };
+            return `
+                <div class="border rounded p-3 bg-white mt-3" style="border-top: 3px solid ${colorBorde} !important;">
+                    <h6 class="fw-bold mb-3" style="color:${colorBorde};">${escaparHtml(tituloEtapa)}</h6>
+                    <div class="row g-3 align-items-center">
+                        <div class="col-md-6 text-center">${construirSvgVennReporte(vg)}</div>
+                        <div class="col-md-6 small">
+                            <div class="p-2 rounded border mb-2" style="background-color:#f0fdf4;border-color:#bbf7d0!important;">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <span class="fw-bold text-success text-uppercase">Aprobaron las 3 áreas</span>
+                                    <span class="fs-4 fw-bold text-success">${vg.lasTres} <small class="fs-6 text-muted">(${pct(vg.lasTres, vg.total)})</small></span>
+                                </div>
+                                <div class="mt-1 pt-1 border-top d-flex flex-wrap gap-2">
+                                    <span class="badge bg-primary-subtle text-primary border">Varones: ${vm.lasTres} de ${vm.total} (${pct(vm.lasTres, vm.total)})</span>
+                                    <span class="badge border" style="background:#fdf2f8;color:#be185d;">Mujeres: ${vf.lasTres} de ${vf.total} (${pct(vf.lasTres, vf.total)})</span>
+                                </div>
+                            </div>
+                            <ul class="list-group list-group-flush border rounded">
+                                <li class="list-group-item d-flex justify-content-between py-1"><span>Exactamente 2 áreas</span><strong>${vg.lenguaYMatematica + vg.lenguaYDibujo + vg.matematicaYDibujo}</strong></li>
+                                <li class="list-group-item d-flex justify-content-between py-1"><span>Solo 1 área</span><strong>${vg.soloLengua + vg.soloMatematica + vg.soloDibujo}</strong></li>
+                                <li class="list-group-item d-flex justify-content-between py-1"><span>Sin áreas aprobadas / Ausentes</span><strong class="text-danger">${vg.ninguna}</strong></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            `;
+        };
+
+        pushSec('resumen', 'Resumen del Examen de Ingreso y Aprobación por Área', `
             <div class="row g-2 mb-3">
                 <div class="col-md-3 col-6"><div class="p-2 border rounded bg-light text-center"><small class="text-muted d-block">Aspirantes en corte</small><strong class="fs-5 text-dark">${r.inscriptos}</strong></div></div>
                 <div class="col-md-3 col-6"><div class="p-2 border rounded bg-light text-center"><small class="text-muted d-block">Rindieron (≥1 área)</small><strong class="fs-5 text-primary">${r.rindieron}</strong></div></div>
@@ -354,38 +388,10 @@ function construirSeccionesHtml(datos, config, imgs) {
                 </table>
             </div>
 
-            <div class="row g-3 align-items-center border rounded p-3 bg-white">
-                <div class="col-md-6 text-center">${construirSvgVennReporte(vg)}</div>
-                <div class="col-md-6 small">
-                    <div class="p-2 rounded border mb-2" style="background-color:#f0fdf4;border-color:#bbf7d0!important;">
-                        <div class="d-flex justify-content-between align-items-center">
-                            <span class="fw-bold text-success text-uppercase">Aprobaron las 3 áreas</span>
-                            <span class="fs-4 fw-bold text-success">${vg.lasTres} <small class="fs-6 text-muted">(${pct(vg.lasTres, vg.total)})</small></span>
-                        </div>
-                        <div class="mt-1 pt-1 border-top d-flex flex-wrap gap-2">
-                            <span class="badge bg-primary-subtle text-primary border">Varones: ${vm.lasTres} de ${vm.total} (${pct(vm.lasTres, vm.total)})</span>
-                            <span class="badge border" style="background:#fdf2f8;color:#be185d;">Mujeres: ${vf.lasTres} de ${vf.total} (${pct(vf.lasTres, vf.total)})</span>
-                        </div>
-                    </div>
-                    <ul class="list-group list-group-flush border rounded">
-                        <li class="list-group-item d-flex justify-content-between py-1"><span>Exactamente 2 áreas</span><strong>${vg.lenguaYMatematica + vg.lenguaYDibujo + vg.matematicaYDibujo}</strong></li>
-                        <li class="list-group-item d-flex justify-content-between py-1"><span>Solo 1 área</span><strong>${vg.soloLengua + vg.soloMatematica + vg.soloDibujo}</strong></li>
-                        <li class="list-group-item d-flex justify-content-between py-1"><span>Sin áreas aprobadas / Ausentes</span><strong class="text-danger">${vg.ninguna}</strong></li>
-                    </ul>
-                </div>
-            </div>
-            ${bloqueObservacion('obs_resumen', 'Observación — Resumen General e Intersección de Aprobados')}
-        `);
-    }
-
-    if (s.radares) {
-        pushSec('radares', 'Desempeño por Incisos — Exámenes de Ingreso', `
-            <div class="row g-3">
-                <div class="col-md-4">${imgHtml(imgs.radares.matematica, 'Radar Matemática')}</div>
-                <div class="col-md-4">${imgHtml(imgs.radares.lengua, 'Radar Lengua')}</div>
-                <div class="col-md-4">${imgHtml(imgs.radares.dibujo, 'Radar Dibujo')}</div>
-            </div>
-            ${bloqueObservacion('obs_radares', 'Observación — Radares por Inciso (Matemática, Lengua y Dibujo)')}
+            ${renderBloqueVennEtapa('Intersección de Aprobados por Área — 1º Evaluación de Seguimiento (ES)', '#495057', vpe.es)}
+            ${renderBloqueVennEtapa('Intersección de Aprobados por Área — 2º Ensayo de Examen (EE)', '#1b396a', vpe.ee)}
+            ${renderBloqueVennEtapa('Intersección de Aprobados por Área — 3º Examen de Ingreso (EI)', '#ac1a21', vpe.of)}
+            ${bloqueObservacion('obs_resumen', 'Observación — Resumen del Examen de Ingreso')}
         `);
     }
 
@@ -406,6 +412,25 @@ function construirSeccionesHtml(datos, config, imgs) {
             `;
         }).join('');
         pushSec('distribucion', 'Distribución de Calificaciones por Área (3 Etapas)', materiasHtml);
+    }
+
+    if (s.radares) {
+        const dibujoEsBarras = (datos.radaresExamen?.dibujo?.etiquetas?.length ?? 0) < 3;
+        const gridRadaresHtml = dibujoEsBarras
+            ? `<div class="reporte-radares-grid-8020">
+                    <div>${imgHtml(imgs.radares.matematica, 'Radar Matemática')}</div>
+                    <div>${imgHtml(imgs.radares.lengua, 'Radar Lengua')}</div>
+                    <div>${imgHtml(imgs.radares.dibujo, 'Gráfico Dibujo')}</div>
+               </div>`
+            : `<div class="row g-3">
+                    <div class="col-md-4">${imgHtml(imgs.radares.matematica, 'Radar Matemática')}</div>
+                    <div class="col-md-4">${imgHtml(imgs.radares.lengua, 'Radar Lengua')}</div>
+                    <div class="col-md-4">${imgHtml(imgs.radares.dibujo, 'Radar Dibujo')}</div>
+               </div>`;
+        pushSec('radares', 'Desempeño por Ejes Temáticos — Exámenes de Ingreso', `
+            ${gridRadaresHtml}
+            ${bloqueObservacion('obs_radares', 'Observación — Radares por Inciso (Matemática, Lengua y Dibujo)')}
+        `);
     }
 
     if (s.ranking) {
@@ -514,7 +539,7 @@ function construirSeccionesHtml(datos, config, imgs) {
                 `;
             }).join('')}
 
-            <h6 class="fw-bold text-secondary mb-2">Detalle Oficial por Comisión (Ordenado por Promedio General)</h6>
+            <h6 class="fw-bold text-secondary mb-2">Detalle por Comisión en Examen de Ingreso (Ordenado por Promedio General)</h6>
             <div class="table-responsive">
                 <table class="table table-sm table-striped table-bordered text-center align-middle small mb-0">
                     <thead class="table-azul-institucional">
@@ -536,6 +561,30 @@ function construirSeccionesHtml(datos, config, imgs) {
                 </table>
             </div>
             ${bloqueObservacion('obs_comisiones_tabla', 'Observación — Detalle de Comisiones')}
+
+            <h6 class="fw-bold text-secondary mt-4 mb-2">Detalle de Comisiones con Mayor Tasa de Ingresantes (Ordenado por Cantidad · Top ${c.totalTop90 ?? 90} Mejores Promedios)</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped table-bordered text-center align-middle small mb-0">
+                    <thead class="table-azul-institucional">
+                        <tr><th>#</th><th>Comisión</th><th>Ingresantes (Top 90)</th><th>Tasa Ingr.</th><th>Matemática</th><th>Lengua</th><th>Dibujo</th><th>Prom. General</th></tr>
+                    </thead>
+                    <tbody>
+                        ${(c.tablaIngresantesTop90 || []).map((row, idx) => `
+                            <tr>
+                                <td>${idx + 1}</td>
+                                <td class="fw-bold">Com. ${escaparHtml(row.comision)}</td>
+                                <td class="fw-bold text-primary">${row.totalAlumnos} <span class="text-muted fw-normal">/ ${row.totalComision}</span></td>
+                                <td class="fw-semibold">${row.tasaIngresantes.toFixed(1)}%</td>
+                                <td>${row.totalAlumnos > 0 ? row.promMat.toFixed(2) : '-'}</td>
+                                <td>${row.totalAlumnos > 0 ? row.promLen.toFixed(2) : '-'}</td>
+                                <td>${row.totalAlumnos > 0 ? row.promDib.toFixed(2) : '-'}</td>
+                                <td class="fw-bold text-success">${row.totalAlumnos > 0 ? row.promGen.toFixed(2) : '-'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ${bloqueObservacion('obs_comisiones_top90', 'Observación — Comisiones con Mayor Tasa de Ingresantes (Top 90)')}
         `);
     }
 
@@ -585,6 +634,31 @@ function construirSeccionesHtml(datos, config, imgs) {
                 </table>
             </div>
             ${bloqueObservacion('obs_docentes_tabla', 'Observación — Auditoría General Docente')}
+
+            <h6 class="fw-bold text-secondary mt-4 mb-2">Tabla de Auditoría Docente con Mayor Tasa de Ingresantes (Ordenada por Cantidad · Top ${d.totalTop90 ?? 90} Mejores Promedios)</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped table-bordered align-middle small mb-0">
+                    <thead class="table-azul-institucional text-center">
+                        <tr><th>#</th><th class="text-start">Docente</th><th>Área</th><th>Comisiones</th><th>Ingresantes (Top 90)</th><th>Tasa Ingr.</th><th>1º Seg.</th><th>2º Ensayo</th><th>3º Ingreso</th></tr>
+                    </thead>
+                    <tbody>
+                        ${(d.tablaAuditoriaTop90 || []).map((row, idx) => `
+                            <tr>
+                                <td class="text-center">${idx + 1}</td>
+                                <td class="fw-semibold">${escaparHtml(row.docente)}</td>
+                                <td class="text-center">${escaparHtml(row.area)}</td>
+                                <td class="text-center">${escaparHtml(row.comisiones.join(', '))}</td>
+                                <td class="text-center fw-bold text-primary">${row.cantAlumnos} <span class="text-muted fw-normal">/ ${row.totalAlumnosPadron}</span></td>
+                                <td class="text-center fw-semibold">${row.tasaIngresantes.toFixed(1)}%</td>
+                                <td class="text-center">${row.cantAlumnos > 0 ? row.promedioES.toFixed(2) : '-'}</td>
+                                <td class="text-center">${row.cantAlumnos > 0 ? row.promedioEE.toFixed(2) : '-'}</td>
+                                <td class="text-center fw-bold text-success">${row.cantAlumnos > 0 ? row.promedioGlobal.toFixed(2) : '-'}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+            ${bloqueObservacion('obs_docentes_top90', 'Observación — Auditoría Docente Ingresantes (Top 90)')}
         `);
     }
 
@@ -622,13 +696,11 @@ function construirSeccionesHtml(datos, config, imgs) {
                     <h6 class="fw-bold text-dark mb-0">A. Escuelas de Procedencia</h6>
                     <span class="badge bg-light text-dark border">Mostrando Top ${pr.escuelas.topTabla.length} de ${pr.escuelas.todas.length} escuelas</span>
                 </div>
-                ${imgHtml(imgs.procedencia.escuelas, 'Escuelas de Procedencia')}
                 ${renderTablaProc(pr.escuelas.topTabla, 'Establecimiento Escolar')}
                 ${bloqueObservacion('obs_proc_escuelas', 'Observación — Escuelas de Procedencia')}
             </div>
             <div class="p-3 border rounded bg-white">
                 <h6 class="fw-bold text-dark">B. Departamentos de Procedencia</h6>
-                ${imgHtml(imgs.procedencia.departamentos, 'Departamentos de Procedencia')}
                 ${renderTablaProc(pr.departamentos.todos, 'Departamento / Localidad')}
                 ${bloqueObservacion('obs_proc_departamentos', 'Observación — Departamentos de Procedencia')}
             </div>
@@ -638,41 +710,159 @@ function construirSeccionesHtml(datos, config, imgs) {
     if (s.evolucion) {
         const ev = datos.evolucionCursilloVsIngreso;
         const ap = ev.aprobacionPorEtapa;
-        const matrizHtml = config.evolucion.incluirMatriz ? `
-            <h6 class="fw-bold text-secondary mt-4 mb-2">
-                Mejores Evoluciones (${config.evolucion.modo === '2a3' ? '2º Ensayo → 3º Ingreso' : '1º Seguimiento → 3º Ingreso'}${config.evolucion.soloAprobados3 ? ' · Solo aprobados 3 áreas' : ''})
-            </h6>
-            <div class="table-responsive">
-                <table class="table table-sm table-striped table-bordered text-center align-middle small mb-0">
-                    <thead class="table-azul-institucional">
-                        <tr><th>Orden Prom.</th><th class="text-start">Postulante</th><th>Com.</th><th>1º Seg.</th><th>2º Ens.</th><th>3º Ing.</th><th>Evolución</th></tr>
-                    </thead>
-                    <tbody>
-                        ${ev.mejoresEvoluciones.length === 0
-                            ? '<tr><td colspan="7" class="text-muted py-2">Sin postulantes que cumplan el criterio de evolución.</td></tr>'
-                            : ev.mejoresEvoluciones.map(r => `
-                                <tr>
-                                    <td>#${r.ordenMerito ?? '-'}</td>
-                                    <td class="text-start fw-semibold">${escaparHtml(r.apellido)}, ${escaparHtml(r.nombre)}</td>
-                                    <td>${escaparHtml(r.comision)}</td>
-                                    <td>${r.promES !== null ? r.promES.toFixed(2) : '-'}</td>
-                                    <td>${r.promEE !== null ? r.promEE.toFixed(2) : '-'}</td>
-                                    <td class="fw-bold">${r.promOF !== null ? r.promOF.toFixed(2) : '-'}</td>
-                                    <td class="fw-bold ${r.delta >= 0 ? 'text-success' : 'text-danger'}">${r.delta >= 0 ? `+${r.delta.toFixed(2)}` : r.delta.toFixed(2)}</td>
-                                </tr>
-                            `).join('')}
-                    </tbody>
-                </table>
+        const d13 = Number(ev.promediosEtapa.evolucionNeta1a3 ?? 0);
+        const d23 = Number(ev.promediosEtapa.evolucionNeta2a3 ?? 0);
+        const sufijoFiltroEvo = `${config.evolucion.soloAprobados3 ? ' · Solo aprobados 3 áreas' : ''} · Sin ausentes`;
+
+        const fmtNotaEvo = (v) => (v !== null && v !== undefined && Number.isFinite(Number(v)))
+            ? Number(v).toFixed(2)
+            : '-';
+
+        const estiloCeldaNotaDerecha = (notaIzq, notaDer) => {
+            const ni = Number(notaIzq);
+            const nd = Number(notaDer);
+            if (notaIzq === null || notaIzq === undefined || notaDer === null || notaDer === undefined) return '';
+            if (!Number.isFinite(ni) || !Number.isFinite(nd)) return '';
+            const diff = nd - ni;
+            if (diff > 1e-6) return 'background-color:#dcfce7;color:#15803d;font-weight:700;';
+            if (diff < -1e-6) return 'background-color:#fee2e2;color:#b91c1c;font-weight:700;';
+            return 'background-color:#f1f5f9;color:#64748b;font-weight:600;';
+        };
+
+        const renderBloqueEvolucion = (filas, { tituloBloque, etapaIzqKey, etapaIzqTitulo, colorEtapaIzq, obsClave, obsEtiqueta }) => `
+            <div class="mt-4">
+                <h6 class="fw-bold text-secondary mb-2">${escaparHtml(tituloBloque)}</h6>
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped table-bordered text-center align-middle small mb-0">
+                        <thead class="table-azul-institucional">
+                            <tr>
+                                <th rowspan="2" class="align-middle">Orden Prom.</th>
+                                <th rowspan="2" class="text-start align-middle">Postulante</th>
+                                <th rowspan="2" class="align-middle">Com.</th>
+                                <th colspan="4" class="border-start border-white border-opacity-25 text-white" style="background-color:${colorEtapaIzq};">${escaparHtml(etapaIzqTitulo)}</th>
+                                <th colspan="4" class="border-start border-white border-opacity-25 text-white" style="background-color:#9b1d20;">3º Examen de Ingreso (EI)</th>
+                                <th rowspan="2" class="border-start border-white border-opacity-25 align-middle">Evolución</th>
+                            </tr>
+                            <tr style="font-size:0.74rem;">
+                                <th class="border-start border-white border-opacity-25 text-white" style="background-color:${colorEtapaIzq};">Mat</th>
+                                <th class="text-white" style="background-color:${colorEtapaIzq};">Len</th>
+                                <th class="text-white" style="background-color:${colorEtapaIzq};">Dib</th>
+                                <th class="text-warning fw-bold" style="background-color:${colorEtapaIzq};">Prom.</th>
+                                <th class="border-start border-white border-opacity-25 text-white" style="background-color:#9b1d20;">Mat</th>
+                                <th class="text-white" style="background-color:#9b1d20;">Len</th>
+                                <th class="text-white" style="background-color:#9b1d20;">Dib</th>
+                                <th class="text-warning fw-bold" style="background-color:#9b1d20;">Prom.</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${!filas || filas.length === 0
+                                ? '<tr><td colspan="12" class="text-muted py-2">Sin postulantes que cumplan el criterio de evolución (sin ausentes).</td></tr>'
+                                : filas.map(r => {
+                                    const izMat = etapaIzqKey === 'es' ? r.matES : r.matEE;
+                                    const izLen = etapaIzqKey === 'es' ? r.lenES : r.lenEE;
+                                    const izDib = etapaIzqKey === 'es' ? r.dibES : r.dibEE;
+                                    const izProm = etapaIzqKey === 'es' ? r.promES : r.promEE;
+                                    return `
+                                        <tr>
+                                            <td>#${r.ordenMerito ?? '-'}</td>
+                                            <td class="text-start fw-semibold">${escaparHtml(r.apellido)}, ${escaparHtml(r.nombre)}</td>
+                                            <td>${escaparHtml(r.comision)}</td>
+                                            <td class="border-start border-2">${fmtNotaEvo(izMat)}</td>
+                                            <td>${fmtNotaEvo(izLen)}</td>
+                                            <td>${fmtNotaEvo(izDib)}</td>
+                                            <td class="bg-light fw-bold">${fmtNotaEvo(izProm)}</td>
+                                            <td class="border-start border-2" style="${estiloCeldaNotaDerecha(izMat, r.matOF)}">${fmtNotaEvo(r.matOF)}</td>
+                                            <td style="${estiloCeldaNotaDerecha(izLen, r.lenOF)}">${fmtNotaEvo(r.lenOF)}</td>
+                                            <td style="${estiloCeldaNotaDerecha(izDib, r.dibOF)}">${fmtNotaEvo(r.dibOF)}</td>
+                                            <td class="bg-light fw-bold">${fmtNotaEvo(r.promOF)}</td>
+                                            <td class="border-start border-2 fw-bold ${r.delta >= 0 ? 'text-success' : 'text-danger'}">${r.delta >= 0 ? `+${r.delta.toFixed(2)}` : r.delta.toFixed(2)}</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                ${bloqueObservacion(obsClave, obsEtiqueta)}
             </div>
-            ${bloqueObservacion('obs_evolucion_matriz', 'Observación — Mejores Evoluciones por Postulante')}
+        `;
+
+        const matrizHtml = config.evolucion.incluirMatriz ? `
+            ${renderBloqueEvolucion(
+                ev.mejoresEvoluciones1a3 || ev.mejoresEvoluciones,
+                {
+                    tituloBloque: `Mejores Evoluciones (1º Seguimiento → 3º Ingreso${sufijoFiltroEvo})`,
+                    etapaIzqKey: 'es',
+                    etapaIzqTitulo: '1º Eval. Seguimiento (ES)',
+                    colorEtapaIzq: '#495057',
+                    obsClave: 'obs_evolucion_matriz',
+                    obsEtiqueta: 'Observación — Mejores Evoluciones (1º Seguimiento → 3º Ingreso)'
+                }
+            )}
+            ${renderBloqueEvolucion(
+                ev.mejoresEvoluciones2a3 || [],
+                {
+                    tituloBloque: `Mejores Evoluciones (2º Evaluación → 3º Ingreso${sufijoFiltroEvo})`,
+                    etapaIzqKey: 'ee',
+                    etapaIzqTitulo: '2º Ensayo de Examen (EE)',
+                    colorEtapaIzq: '#1b396a',
+                    obsClave: 'obs_evolucion_matriz_2a3',
+                    obsEtiqueta: 'Observación — Mejores Evoluciones (2º Evaluación → 3º Ingreso)'
+                }
+            )}
+            ${renderBloqueEvolucion(
+                ev.peoresEvoluciones2a3 || [],
+                {
+                    tituloBloque: 'Peores 20 Evoluciones (2º Ensayo → 3º Ingreso · Sin ausentes)',
+                    etapaIzqKey: 'ee',
+                    etapaIzqTitulo: '2º Ensayo de Examen (EE)',
+                    colorEtapaIzq: '#1b396a',
+                    obsClave: 'obs_evolucion_peores_2a3',
+                    obsEtiqueta: 'Observación — Peores 20 Evoluciones (2º Ensayo → 3º Ingreso)'
+                }
+            )}
         ` : '';
 
         pushSec('evolucion', 'Evolución Académica: Cursillo vs. Examen de Ingreso', `
-            <div class="row g-2 mb-3">
-                <div class="col-md-3 col-6"><div class="p-2 border rounded bg-light text-center"><small class="text-muted d-block">1º Seguimiento</small><strong class="fs-5">${ev.promediosEtapa.es.toFixed(2)}</strong><div class="small text-muted">${ap.es.aprobados3}/${ap.es.total} (${ap.es.porcentaje}%) 3 áreas</div></div></div>
-                <div class="col-md-3 col-6"><div class="p-2 border rounded bg-light text-center"><small class="text-muted d-block">2º Ensayo</small><strong class="fs-5 text-primary">${ev.promediosEtapa.ee.toFixed(2)}</strong><div class="small text-muted">${ap.ee.aprobados3}/${ap.ee.total} (${ap.ee.porcentaje}%) 3 áreas</div></div></div>
-                <div class="col-md-3 col-6"><div class="p-2 border rounded bg-light text-center"><small class="text-muted d-block">3º Examen Ingreso</small><strong class="fs-5 text-danger">${ev.promediosEtapa.of.toFixed(2)}</strong><div class="small text-muted">${ap.of.aprobados3}/${ap.of.total} (${ap.of.porcentaje}%) 3 áreas</div></div></div>
-                <div class="col-md-3 col-6"><div class="p-2 border rounded bg-light text-center"><small class="text-muted d-block">Evolución Neta (1º→3º)</small><strong class="fs-5 text-success">${ev.promediosEtapa.evolucionNeta1a3 >= 0 ? '+' : ''}${ev.promediosEtapa.evolucionNeta1a3.toFixed(2)}</strong><div class="small text-muted">2º→3º: ${ev.promediosEtapa.evolucionNeta2a3 >= 0 ? '+' : ''}${ev.promediosEtapa.evolucionNeta2a3.toFixed(2)}</div></div></div>
+            <div class="row g-3 mb-4">
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 bg-light shadow-xs h-100 d-flex flex-column justify-content-center text-center" style="border-top: 4px solid #495057 !important;">
+                        <div class="fw-bold text-uppercase mb-2" style="color:#495057; font-size:0.86rem; letter-spacing:0.4px;">1º Seguimiento</div>
+                        <div class="fs-5 fw-bold text-dark mb-1">Prom.: <span class="fs-3">${ev.promediosEtapa.es.toFixed(2)}</span></div>
+                        <div class="fw-semibold text-dark" style="font-size:0.95rem;">
+                            <span class="fw-bold">${ap.es.aprobados3}/${ap.es.total} (${ap.es.porcentaje}%)</span> aprobación 3 áreas
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 bg-light shadow-xs h-100 d-flex flex-column justify-content-center text-center" style="border-top: 4px solid #1b396a !important;">
+                        <div class="fw-bold text-uppercase mb-2" style="color:#1b396a; font-size:0.86rem; letter-spacing:0.4px;">2º Ensayo</div>
+                        <div class="fs-5 fw-bold text-primary mb-1">Prom.: <span class="fs-3">${ev.promediosEtapa.ee.toFixed(2)}</span></div>
+                        <div class="fw-semibold text-dark" style="font-size:0.95rem;">
+                            <span class="fw-bold">${ap.ee.aprobados3}/${ap.ee.total} (${ap.ee.porcentaje}%)</span> aprobación 3 áreas
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 bg-light shadow-xs h-100 d-flex flex-column justify-content-center text-center" style="border-top: 4px solid #ac1a21 !important;">
+                        <div class="fw-bold text-uppercase mb-2" style="color:#ac1a21; font-size:0.86rem; letter-spacing:0.4px;">3º Examen Ingreso</div>
+                        <div class="fs-5 fw-bold text-danger mb-1">Prom.: <span class="fs-3">${ev.promediosEtapa.of.toFixed(2)}</span></div>
+                        <div class="fw-semibold text-dark" style="font-size:0.95rem;">
+                            <span class="fw-bold">${ap.of.aprobados3}/${ap.of.total} (${ap.of.porcentaje}%)</span> aprobación 3 áreas
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="p-3 border rounded-3 bg-light shadow-xs h-100 d-flex flex-column justify-content-center text-center" style="border-top: 4px solid #198754 !important;">
+                        <div>
+                            <div class="fw-bold text-uppercase" style="color:#00305d; font-size:0.86rem; letter-spacing:0.4px;">Evolución Neta (1º → 3º)</div>
+                            <div class="fs-3 fw-bold ${d13 >= 0 ? 'text-success' : 'text-danger'}">${d13 >= 0 ? '+' : ''}${d13.toFixed(2)}</div>
+                        </div>
+                        <div class="mt-2 pt-2 border-top">
+                            <div class="fw-bold text-uppercase" style="color:#00305d; font-size:0.86rem; letter-spacing:0.4px;">Evolución Neta (2º → 3º)</div>
+                            <div class="fs-3 fw-bold ${d23 >= 0 ? 'text-success' : 'text-danger'}">${d23 >= 0 ? '+' : ''}${d23.toFixed(2)}</div>
+                        </div>
+                    </div>
+                </div>
             </div>
             ${imgHtml(imgs.curvaEvolucion, 'Curva de Rendimiento')}
             ${bloqueObservacion('obs_evolucion_curva', 'Observación — Curva de Rendimiento')}
@@ -740,6 +930,16 @@ async function renderizarVistaPrevia() {
                 <span class="badge bg-primary me-2">Recorte: ${escaparHtml(datos.meta.etiquetaCorte)}</span>
                 <span class="badge bg-light text-dark border">Aspirantes: ${datos.meta.cantidadCorte} de ${datos.meta.totalPadron}</span>
                 <span class="badge bg-light text-dark border ms-1">Fecha: ${escaparHtml(datos.meta.fechaGeneracion)}</span>
+            </div>
+            <div class="mt-3 p-3 rounded border bg-light small">
+                <div class="fw-bold text-uppercase mb-2" style="color:#00305d; font-size:0.78rem; letter-spacing:0.4px;">
+                    <i class="bi bi-book me-1"></i>Referencias y Nomenclatura de Etapas
+                </div>
+                <div class="row g-2">
+                    <div class="col-md-4"><span class="badge bg-secondary me-1">ES</span> <strong>1º Etapa:</strong> Evaluación de Seguimiento</div>
+                    <div class="col-md-4"><span class="badge me-1" style="background:#1b396a;">EE</span> <strong>2º Etapa:</strong> Ensayo de Examen</div>
+                    <div class="col-md-4"><span class="badge me-1" style="background:#ac1a21;">EI</span> <strong>3º Etapa:</strong> Examen de Ingreso</div>
+                </div>
             </div>
             ${bloqueObservacion('obs_introduccion', 'Introducción / Síntesis Ejecutiva (Portada)', 'Escribí un resumen introductorio general del informe final (opcional)...')}
         </header>

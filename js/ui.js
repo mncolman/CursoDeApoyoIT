@@ -152,7 +152,87 @@ export function renderNombreConAlertaSalud(asp) {
     `;
 }
 
-// --- 4. RENDERIZADO DINÁMICO DE LA TABLA DE ASPIRANTES---
+// --- 4. SKELETON Y RENDERIZADO DINÁMICO DE LA TABLA DE ASPIRANTES---
+/**
+ * Muestra un estado visual de carga (skeleton shimmer) en las tarjetas KPI
+ * y en la tabla principal de aspirantes mientras se descargan los datos frescos.
+ */
+export function mostrarSkeletonAspirantes(isExpandedView = false, cantidadFilas = 8) {
+    const dashTotal = document.getElementById('dashTotal');
+    const dashM = document.getElementById('dashM');
+    const dashF = document.getElementById('dashF');
+    if (dashTotal) dashTotal.innerHTML = '<span class="skeleton-shimmer-light skeleton-kpi"></span>';
+    if (dashM) dashM.innerHTML = '<span class="skeleton-shimmer skeleton-kpi"></span>';
+    if (dashF) dashF.innerHTML = '<span class="skeleton-shimmer-light skeleton-kpi"></span>';
+
+    const thead = document.getElementById('tabla-aspirantes-head');
+    const tbody = document.getElementById('tabla-aspirantes-body');
+    if (!thead || !tbody) return;
+
+    thead.innerHTML = '';
+    tbody.innerHTML = '';
+    tbody.setAttribute('aria-busy', 'true');
+
+    const trHead = document.createElement('tr');
+    if (isExpandedView) {
+        trHead.innerHTML = `
+            <th class="text-center" style="width: 52px;">Nº</th>
+            <th>Nº Insc.</th>
+            <th>Apellido y Nombre</th>
+            <th>DNI</th>
+            <th>Comisión</th>
+            <th>Depto.</th>
+            <th>Domicilio</th>
+            <th>Tutor (Principal)</th>
+            <th>Tutor (Alternativo)</th>
+            <th class="text-center">Acciones</th>
+        `;
+    } else {
+        trHead.innerHTML = `
+            <th class="text-center" style="width: 52px;">Nº</th>
+            <th>Apellido y Nombre</th>
+            <th>DNI</th>
+            <th>Comisión</th>
+            <th>Contacto Tutor</th>
+            <th class="text-center">Acciones</th>
+        `;
+    }
+    thead.appendChild(trHead);
+
+    const filas = [];
+    for (let i = 0; i < cantidadFilas; i++) {
+        const anchoNombre = i % 2 === 0 ? '175px' : '145px';
+        if (isExpandedView) {
+            filas.push(`
+                <tr class="skeleton-row">
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 48px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: ${anchoNombre};"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 90px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 130px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 115px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 115px;"></span></td>
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                </tr>
+            `);
+        } else {
+            filas.push(`
+                <tr class="skeleton-row">
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: ${anchoNombre};"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                    <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                    <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                </tr>
+            `);
+        }
+    }
+    tbody.innerHTML = filas.join('');
+}
+
 export function renderTable(data, isExpandedView, posiciones = null) {
     const thead = document.getElementById('tabla-aspirantes-head');
     const tbody = document.getElementById('tabla-aspirantes-body');
@@ -160,6 +240,7 @@ export function renderTable(data, isExpandedView, posiciones = null) {
     // Limpiamos la tabla
     thead.innerHTML = '';
     tbody.innerHTML = '';
+    tbody.removeAttribute('aria-busy');
 
     // 4A. Construir Encabezados según la vista
     const trHead = document.createElement('tr');
@@ -568,67 +649,279 @@ export function renderizarPlanillaNotas() {
 
 
 // --- MÓDULO DE DASHBOARD GENERAL ---
-export function renderizarDashboardGeneral(aspirantesGlobales) {
-    if (!aspirantesGlobales || aspirantesGlobales.length === 0) return;
+/**
+ * Determina si un aspirante declaró una afección de salud relevante
+ * (excluye campos vacíos, 'no' y 'ninguna').
+ */
+export function tieneAfeccionSaludValida(alumno) {
+    const enf = String(alumno?.enfermedad ?? '').trim().toLowerCase();
+    return enf !== '' && enf !== 'no' && enf !== 'ninguna';
+}
 
-    // 1. Métricas Base
-    document.getElementById('dashGlobalTotal').textContent = aspirantesGlobales.length;
-    document.getElementById('dashGlobalF').textContent = aspirantesGlobales.filter(a => a.sexo?.trim().toUpperCase() === 'F').length;
-    document.getElementById('dashGlobalM').textContent = aspirantesGlobales.filter(a => a.sexo?.trim().toUpperCase() === 'M').length;
-    document.getElementById('dashGlobalX').textContent = aspirantesGlobales.filter(a => a.sexo?.trim().toUpperCase() === 'X').length;
-    document.getElementById('dashGlobalManana').textContent = aspirantesGlobales.filter(a => a.turno_cursillo?.trim().toLowerCase() === '1º').length;
-    document.getElementById('dashGlobalTarde').textContent = aspirantesGlobales.filter(a => a.turno_cursillo?.trim().toLowerCase() === '2º').length;
+/**
+ * Filtra el padrón por una comisión específica o devuelve todos si comision es vacía.
+ */
+export function filtrarAspirantesPorComisionReporte(aspirantes = [], comision = '') {
+    if (!Array.isArray(aspirantes)) return [];
+    const comNorm = String(comision ?? '').trim();
+    if (!comNorm) return aspirantes;
+    return aspirantes.filter(a => String(a?.comision ?? '').trim() === comNorm);
+}
 
-    // 2. Alertas de Salud (Excluimos los vacíos o los que dicen 'no' / 'ninguna')
-    const alumnosConSalud = aspirantesGlobales.filter(a => a.enfermedad && a.enfermedad.trim().toLowerCase() !== 'ninguna' && a.enfermedad.trim().toLowerCase() !== 'no' && a.enfermedad.trim() !== '');
-    document.getElementById('dashSaludTotal').textContent = alumnosConSalud.length;
+/**
+ * Formatea una cantidad junto con su porcentaje (coma decimal) respecto al total.
+ */
+export function formatearConteoConPorcentaje(cantidad, total, decimales = 1) {
+    const cantNum = Number(cantidad) || 0;
+    const totalNum = Number(total) || 0;
+    const pct = totalNum > 0 ? (cantNum / totalNum) * 100 : 0;
+    const pctTexto = `${pct.toFixed(decimales).replace('.', ',')}%`;
+    return {
+        cantidad: cantNum,
+        pct,
+        pctTexto,
+        combinado: `${cantNum} (${pctTexto})`
+    };
+}
 
-    // 3. Procedencia - Departamentos
-    const conteoDeptos = aspirantesGlobales.reduce((acc, a) => {
-        const depto = a.departamento ? a.departamento.trim().toUpperCase() : 'NO ESPECIFICADO';
-        acc[depto] = (acc[depto] || 0) + 1;
-        return acc;
-    }, {});
+/**
+ * Construye el cuadro comparativo agregado por comisión (turno predominante,
+ * total con % del padrón, distribución por sexo y alertas de salud).
+ */
+export function construirResumenComparativoComisiones(aspirantesGlobales = []) {
+    if (!Array.isArray(aspirantesGlobales) || aspirantesGlobales.length === 0) return [];
 
-    // Ordenamos y tomamos el Top 5
-    const topDeptos = Object.entries(conteoDeptos)
-        .sort((a, b) => b[1] - a[1])
-        ;
+    const totalPadron = aspirantesGlobales.length;
+    const grupos = new Map();
 
+    aspirantesGlobales.forEach((a) => {
+        const comRaw = String(a?.comision ?? '').trim();
+        const clave = comRaw || 'Sin asignar';
+        if (!grupos.has(clave)) {
+            grupos.set(clave, {
+                comision: clave,
+                esSinAsignar: !comRaw,
+                turnos: new Set(),
+                total: 0,
+                masculinos: 0,
+                femeninos: 0,
+                otros: 0,
+                conSalud: 0
+            });
+        }
+        const g = grupos.get(clave);
+        g.total += 1;
+        const sexo = String(a?.sexo ?? '').trim().toUpperCase();
+        if (sexo === 'M') g.masculinos += 1;
+        else if (sexo === 'F') g.femeninos += 1;
+        else if (sexo === 'X') g.otros += 1;
+
+        const turno = String(a?.turno_cursillo ?? '').trim();
+        if (turno) g.turnos.add(turno);
+
+        if (tieneAfeccionSaludValida(a)) g.conSalud += 1;
+    });
+
+    const lista = Array.from(grupos.values()).map((g) => {
+        const turnosArr = Array.from(g.turnos).sort((a, b) => a.localeCompare(b, 'es'));
+        const { pctTexto } = formatearConteoConPorcentaje(g.total, totalPadron, 1);
+        return {
+            comision: g.comision,
+            esSinAsignar: g.esSinAsignar,
+            turnoTexto: turnosArr.length > 0 ? turnosArr.join(' / ') : '-',
+            total: g.total,
+            pctTexto,
+            masculinos: g.masculinos,
+            femeninos: g.femeninos,
+            otros: g.otros,
+            conSalud: g.conSalud
+        };
+    });
+
+    return lista.sort((a, b) => {
+        if (a.esSinAsignar !== b.esSinAsignar) return a.esSinAsignar ? 1 : -1;
+        const na = parseFloat(a.comision);
+        const nb = parseFloat(b.comision);
+        if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+        return a.comision.localeCompare(b.comision, 'es', { numeric: true });
+    });
+}
+
+export function renderizarDashboardGeneral(aspirantesGlobales = [], comisionSeleccionada = '') {
+    const lista = filtrarAspirantesPorComisionReporte(aspirantesGlobales, comisionSeleccionada);
+    const comNorm = String(comisionSeleccionada ?? '').trim();
+    const total = lista.length;
+
+    const setText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(val);
+    };
+
+    setText('badgeComisionReporteInscriptos', comNorm ? `Comisión ${comNorm}` : 'Todas las Comisiones');
+
+    // 1. Métricas Base + Porcentajes
+    const cantF = lista.filter(a => a.sexo?.trim().toUpperCase() === 'F').length;
+    const cantM = lista.filter(a => a.sexo?.trim().toUpperCase() === 'M').length;
+    const cantX = lista.filter(a => a.sexo?.trim().toUpperCase() === 'X').length;
+    const cantManana = lista.filter(a => a.turno_cursillo?.trim().toLowerCase() === '1º').length;
+    const cantTarde = lista.filter(a => a.turno_cursillo?.trim().toLowerCase() === '2º').length;
+
+    setText('dashGlobalTotal', total);
+    setText('dashGlobalF', formatearConteoConPorcentaje(cantF, total).combinado);
+    setText('dashGlobalM', formatearConteoConPorcentaje(cantM, total).combinado);
+    setText('dashGlobalX', formatearConteoConPorcentaje(cantX, total).combinado);
+    setText('dashGlobalManana', cantManana);
+    setText('dashGlobalMananaPct', formatearConteoConPorcentaje(cantManana, total).pctTexto);
+    setText('dashGlobalTarde', cantTarde);
+    setText('dashGlobalTardePct', formatearConteoConPorcentaje(cantTarde, total).pctTexto);
+
+    // 2. Alertas de Salud
+    const alumnosConSalud = lista.filter(tieneAfeccionSaludValida);
+    setText('dashSaludTotal', alumnosConSalud.length);
+    setText('dashSaludPct', `${formatearConteoConPorcentaje(alumnosConSalud.length, total).pctTexto} del recorte`);
+
+    // 3. Procedencia - Departamentos (con %)
     const listaDeptosUL = document.getElementById('listaProcedencia');
-    listaDeptosUL.innerHTML = '';
-    topDeptos.forEach(([depto, cantidad]) => {
-        listaDeptosUL.innerHTML += `
-            <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0 border-secondary border-opacity-25">
-                <span class="text-truncate text-secondary fw-bold" style="max-width: 80%;">${depto}</span>
-                <span class="badge bg-primary rounded-pill">${cantidad}</span>
-            </li>
-        `;
-    });
+    if (listaDeptosUL) {
+        listaDeptosUL.innerHTML = '';
+        if (total === 0) {
+            listaDeptosUL.innerHTML = '<li class="list-group-item bg-transparent text-muted small px-0">Sin aspirantes registrados</li>';
+        } else {
+            const conteoDeptos = lista.reduce((acc, a) => {
+                const depto = a.departamento ? a.departamento.trim().toUpperCase() : 'NO ESPECIFICADO';
+                acc[depto] = (acc[depto] || 0) + 1;
+                return acc;
+            }, {});
 
-    // 4. Procedencia - Colegios
-    const conteoColegios = aspirantesGlobales.reduce((acc, a) => {
-        // Asegurate de que 'a.colegio' coincida con el nombre de la propiedad en tu JSON
-        const colegio = a.colegio ? a.colegio.trim().toUpperCase() : 'NO ESPECIFICADO';
-        acc[colegio] = (acc[colegio] || 0) + 1;
-        return acc;
-    }, {});
+            Object.entries(conteoDeptos)
+                .sort((a, b) => b[1] - a[1])
+                .forEach(([depto, cantidad]) => {
+                    const fmt = formatearConteoConPorcentaje(cantidad, total);
+                    listaDeptosUL.innerHTML += `
+                        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0 border-secondary border-opacity-25">
+                            <span class="text-truncate text-secondary fw-bold" style="max-width: 72%;">${escaparHtmlTabla(depto)}</span>
+                            <span class="badge bg-primary rounded-pill">${fmt.combinado}</span>
+                        </li>
+                    `;
+                });
+        }
+    }
 
-    // Ordenamos y tomamos el Top 5
-    const topColegios = Object.entries(conteoColegios)
-        .sort((a, b) => b[1] - a[1])
-        ;
-
+    // 4. Procedencia - Colegios (con %)
     const listaColegiosUL = document.getElementById('listaColegios');
-    listaColegiosUL.innerHTML = '';
-    topColegios.forEach(([colegio, cantidad]) => {
-        listaColegiosUL.innerHTML += `
-            <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0 border-secondary border-opacity-25">
-                <span class="text-truncate text-secondary fw-bold" style="max-width: 80%;" title="${colegio}">${colegio}</span>
-                <span class="badge bg-success rounded-pill">${cantidad}</span>
-            </li>
-        `;
-    });
+    if (listaColegiosUL) {
+        listaColegiosUL.innerHTML = '';
+        if (total === 0) {
+            listaColegiosUL.innerHTML = '<li class="list-group-item bg-transparent text-muted small px-0">Sin aspirantes registrados</li>';
+        } else {
+            const conteoColegios = lista.reduce((acc, a) => {
+                const colegio = a.colegio ? a.colegio.trim().toUpperCase() : 'NO ESPECIFICADO';
+                acc[colegio] = (acc[colegio] || 0) + 1;
+                return acc;
+            }, {});
+
+            Object.entries(conteoColegios)
+                .sort((a, b) => b[1] - a[1])
+                .forEach(([colegio, cantidad]) => {
+                    const fmt = formatearConteoConPorcentaje(cantidad, total);
+                    listaColegiosUL.innerHTML += `
+                        <li class="list-group-item bg-transparent d-flex justify-content-between align-items-center px-0 border-secondary border-opacity-25">
+                            <span class="text-truncate text-secondary fw-bold" style="max-width: 72%;" title="${escaparHtmlTabla(colegio)}">${escaparHtmlTabla(colegio)}</span>
+                            <span class="badge bg-success rounded-pill">${fmt.combinado}</span>
+                        </li>
+                    `;
+                });
+        }
+    }
+
+    // 5. Bloques condicionales: Cuadro comparativo (Todas) vs Listado nominado (Comisión puntual)
+    const secComparativa = document.getElementById('seccionComparativaComisionesReporte');
+    const secNominada = document.getElementById('seccionNominadaComisionReporte');
+
+    if (!comNorm) {
+        secComparativa?.classList?.remove('d-none');
+        secNominada?.classList?.add('d-none');
+
+        const tbodyComp = document.getElementById('tbodyComparativoComisionesReporte');
+        const filasCom = construirResumenComparativoComisiones(aspirantesGlobales);
+        setText('badgeTotalComisionesReporte', `${filasCom.length} comisión(es)`);
+
+        if (tbodyComp) {
+            if (filasCom.length === 0) {
+                tbodyComp.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">No hay comisiones registradas.</td></tr>';
+            } else {
+                tbodyComp.innerHTML = filasCom.map((c) => {
+                    const etiquetaCom = c.esSinAsignar ? 'Sin asignar' : `Comisión ${escaparHtmlTabla(c.comision)}`;
+                    const badgeSalud = c.conSalud > 0
+                        ? `<span class="badge bg-danger-subtle text-danger border border-danger-subtle">${c.conSalud}</span>`
+                        : '<span class="text-muted">0</span>';
+                    const botonVer = c.esSinAsignar
+                        ? '<span class="text-muted small">-</span>'
+                        : `<button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 btn-filtrar-comision-reporte" data-comision="${escaparHtmlTabla(c.comision)}"><i class="bi bi-eye me-1"></i>Ver detalle</button>`;
+
+                    return `
+                        <tr>
+                            <td class="fw-bold">${etiquetaCom}</td>
+                            <td class="text-center">${escaparHtmlTabla(c.turnoTexto)}</td>
+                            <td class="text-center fw-bold text-primary">${c.total} <small class="text-muted fw-normal">(${c.pctTexto})</small></td>
+                            <td class="text-center">${c.masculinos}</td>
+                            <td class="text-center">${c.femeninos}</td>
+                            <td class="text-center">${c.otros}</td>
+                            <td class="text-center">${badgeSalud}</td>
+                            <td class="text-center">${botonVer}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+    } else {
+        secComparativa?.classList?.add('d-none');
+        secNominada?.classList?.remove('d-none');
+
+        const tituloNom = document.getElementById('tituloNominadoComisionReporte');
+        if (tituloNom) {
+            tituloNom.innerHTML = `<i class="bi bi-people-fill me-1"></i> Listado Nominado — Comisión ${escaparHtmlTabla(comNorm)}`;
+        }
+        setText('badgeConteoNominadoComision', `${total} aspirante(s)`);
+
+        const tbodyNom = document.getElementById('tbodyNominadoComisionReporte');
+        if (tbodyNom) {
+            if (total === 0) {
+                tbodyNom.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">Sin aspirantes registrados en esta comisión.</td></tr>';
+            } else {
+                const ordenados = [...lista].sort((a, b) => {
+                    const cmpAp = String(a?.apellido || '').localeCompare(String(b?.apellido || ''), 'es', { sensitivity: 'base' });
+                    if (cmpAp !== 0) return cmpAp;
+                    return String(a?.nombre || '').localeCompare(String(b?.nombre || ''), 'es', { sensitivity: 'base' });
+                });
+
+                tbodyNom.innerHTML = ordenados.map((asp, idx) => {
+                    const celdaNombreSalud = renderNombreConAlertaSalud(asp);
+                    const celdaContacto = renderCeldaContactoWhatsApp(asp.tutor || 'Tutor titular', asp.tel1);
+                    const colegio = String(asp.colegio || '-').trim();
+                    const depto = String(asp.departamento || '-').trim();
+
+                    return `
+                        <tr>
+                            <td class="text-center text-muted small fw-semibold">${idx + 1}</td>
+                            <td><strong>${escaparHtmlTabla(asp.id_inscripcion || '-')}</strong></td>
+                            <td class="fw-bold">${celdaNombreSalud}</td>
+                            <td>${escaparHtmlTabla(asp.dni || '-')}</td>
+                            <td class="text-center">${escaparHtmlTabla(asp.turno_cursillo || '-')}</td>
+                            <td>
+                                <span class="d-block small fw-semibold text-dark text-truncate" style="max-width: 210px;" title="${escaparHtmlTabla(colegio)}">${escaparHtmlTabla(colegio)}</span>
+                                <small class="text-muted text-uppercase">${escaparHtmlTabla(depto)}</small>
+                            </td>
+                            <td>${celdaContacto}</td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-primary btn-abrir-ficha" data-id="${escaparHtmlTabla(asp.id_inscripcion)}">Ver Ficha</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+        }
+    }
 }
 
 
@@ -739,10 +1032,10 @@ export function inicializarCalendario(eventosGlobales) {
 
 // --- archivo: ui.js ---
 export function configurarInterfazPorRol(usuario) {
-    // Cambiar la interfaz como si recién se hubieran logueado
-    document.getElementById('login-container').classList.add('d-none');
-    document.getElementById('app-container').classList.remove('d-none');
-    document.getElementById('userNameDisplay').textContent = `${usuario.nombre} (${usuario.rol})`;
+    const userDisplay = document.getElementById('userNameDisplay');
+    if (userDisplay && usuario) {
+        userDisplay.textContent = `${usuario.nombre} (${usuario.rol})`;
+    }
 
     // Lógica de Permisos de Interfaz
     // - Reporte Inscriptos (tabDashboard): visible para ADMI y COOR
@@ -892,9 +1185,13 @@ export function inicializarFiltroComisiones(aspirantesGlobales, filtro) {
     let rolUsuario = usuario ? usuario.rol : "";
 
 
+    const valorPrevio = selectFiltro ? selectFiltro.value : '';
+
     // Limpiamos el select por si se vuelve a llamar la función
     if (selectFiltro) {
         selectFiltro.innerHTML = '<option value="">Todas las Comisiones</option>';
+    } else {
+        return;
     }
 
     let comisionesAMostrar = [];
@@ -924,6 +1221,10 @@ export function inicializarFiltroComisiones(aspirantesGlobales, filtro) {
     comisionesAMostrar.forEach(com => {
         selectFiltro.innerHTML += `<option value="${com}">Comisión ${com}</option>`;
     });
+
+    if (valorPrevio && comisionesAMostrar.some(c => String(c) === String(valorPrevio))) {
+        selectFiltro.value = valorPrevio;
+    }
 
     // Mejora de UX: Si el docente solo tiene UNA comisión asignada, la pre-seleccionamos
     if (rolUsuario === 'DOCE' && comisionesAMostrar.length === 1) {

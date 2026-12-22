@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Módulo de Ingreso IT</title>
+
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        integrity="sha512-DTOQO9RWCH3ppGqcWaEA1BIZOC6xxalwEsw9c2QQeAIftl+Vegovlnee1c9QX4TctnWMn13TZye+giMm8e2LwA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer" />
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" href="logoIT.png">
+
+    <!-- Guardia síncrona anti-parpadeo: exige sesión activa -->
+    <script>
+        (function () {
+            try {
+                var raw = localStorage.getItem('sesionInstitutoTecnico');
+                if (!raw) { window.location.replace('./index.html'); return; }
+                var s = JSON.parse(raw);
+                var usr = s && (s.usuarioActual || s.usuario);
+                if (!s || !s.token || !usr || !usr.email || !s.expira || Date.now() > s.expira) {
+                    localStorage.removeItem('sesionInstitutoTecnico');
+                    window.location.replace('./index.html');
+                }
+            } catch (e) {
+                localStorage.removeItem('sesionInstitutoTecnico');
+                window.location.replace('./index.html');
+            }
+        })();
+    </script>
+
+</head>
+
+<body>
+
+    <!-- CONTENEDOR PRINCIPAL DE LA APP -->
+    <section id="app-container">
+
+        <!-- Navegación Superior -->
+        <nav class="navbar navbar-expand-lg navbar-light bg-white border-bottom mb-4">
+            <div class="container-fluid">
+
+                <!-- Logo y Título -->
+                <a class="navbar-brand d-flex align-items-center ms-2" href="#">
+                    <img src="logoIT.png" alt="Logo" style="height: 40px; width: auto;" class="me-2">
+                    <span class="fw-bold" style="color: #073a86;">Sistema Curso de Apoyo</span>
+                </a>
+
+                <!-- Usuario y Salir -->
+                <span class="navbar-text">
+                    Usuario: <strong id="userNameDisplay">...</strong>
+                    <button class="btn btn-sm btn-outline-danger ms-3" id="btnCerrarSesion">Salir</button>
+                </span>
+
+            </div>
+        </nav>
+
+
+        <main class="container-fluid px-0 px-md-4" style="min-height: 80vh;">
+
+            <!-- Contenedor del Menú de Pestañas (Responsive) -->
+            <nav class="navbar navbar-expand-lg navbar-light bg-light rounded mb-4 px-3 border sticky-top "
+                style="z-index: 1050;">
+                <div class="container-fluid px-0">
+
+                    <!-- Título visible solo en celulares para dar contexto al menú -->
+                    <span class="navbar-brand d-lg-none fs-6 fw-bold text-secondary">Menú de Opciones</span>
+
+                    <!-- Botón Hamburguesa -->
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#collapsibleTabs" aria-controls="collapsibleTabs" aria-expanded="false"
+                        aria-label="Abrir navegación">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+
+                    <!-- Pestañas Colapsables -->
+                    <div class="collapse navbar-collapse" id="collapsibleTabs">
+                        <ul class="nav nav-pills flex-column flex-lg-row w-100 mt-3 mt-lg-0" id="mainTabs"
+                            role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active text-start text-lg-center w-100" id="listado-tab"
+                                    data-bs-toggle="pill" data-bs-target="#listado" type="button" role="tab">Listado de
+                                    Aspirantes</button>
+                            </li>
+
+
+                            <!-- ========================================================= -->
+                            <!-- 📱 VERSIÓN MÓVIL: Pestañas directas (Se oculta en compus) -->
+                            <!-- ========================================================= -->
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link text-start text-lg-center w-100" id="nav-calendario-tab-movil"
+                                    data-bs-toggle="pill" data-bs-target="#tab-calendario" type="button" role="tab">
+                                    Calendario
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link text-start text-lg-center w-100" id="nav-cronograma-tab"
+                                    data-bs-toggle="pill" data-bs-target="#tab-cronograma" type="button" role="tab">
+                                    Cronograma Detallado
+                                </button>
+                            </li>
+
+
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link text-start text-lg-center w-100" id="notas-tab"
+                                    data-bs-toggle="pill" data-bs-target="#notas" type="button" role="tab">Carga de
+                                    Notas</button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link text-start text-lg-center w-100" id="trayectoria-tab"
+                                    data-bs-toggle="pill" data-bs-target="#trayectoria" type="button"
+                                    role="tab">Trayectoria Aspirantes</button>
+                            </li>
+
+
+                            <!-- Pestañas exclusivas para directivos -->
+                            <li class="nav-item d-none" role="presentation" id="nav-item-dashboard">
+                                <button class="nav-link text-start text-lg-center w-100" id="dashboard-tab"
+                                    data-bs-toggle="pill" data-bs-target="#dashboard" type="button" role="tab">
+                                    <i class="bi bi-pie-chart me-1"></i> Reporte Inscriptos
+                                </button>
+                            </li>
+                            <li class="nav-item d-none my-auto" id="item-redireccion-metricas">
+                                <a class="btn btn-outline-primary btn-sm text-start text-lg-center w-100 d-inline-flex align-items-center justify-content-start justify-content-lg-center ms-lg-2 py-2 py-lg-1 px-3 shadow-xs" id="btn-redireccion-metricas"
+                                    href="./pages/dashboard.html">
+                                    <i class="bi bi-bar-chart-fill me-1 text-primary"></i> <span class="fw-bold">Reporte Estadístico</span>
+                                    
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                </div>
+            </nav>
+
+            <!-- Contenido de las Pestañas -->
+            <section class="tab-content" id="mainTabsContent">
+
+
+                <!-- PESTAÑA 1: Listado -->
+                <article class="tab-pane fade show active" id="listado" role="tabpanel">
+                    <div class="table-wrapper">
+
+                        <!-- BARRA DE HERRAMIENTAS Y FILTROS -->
+                        <div class="row g-2 mb-4 align-items-center border-2 border-secondary p-3 rounded shadow-sm"
+                            style="top: 15px; z-index: 1000;">
+
+                            <!-- Sección 1: Buscador y Filtros comunes -->
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small fw-bold text-uppercase text-secondary" style="letter-spacing: 0.4px;">
+                                        <i class="bi bi-sliders me-1 text-primary"></i>Filtros
+                                    </span>
+                                    <button class="btn btn-sm btn-outline-secondary d-md-none py-0 px-2" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseFiltrosComunes"
+                                        aria-expanded="false" aria-controls="collapseFiltrosComunes">
+                                        <i class="bi bi-funnel me-1"></i>Más filtros
+                                    </button>
+                                </div>
+
+                                <div class="row g-2 align-items-center">
+                                    <!-- Buscador (siempre visible en escritorio y celular) -->
+                                    <div class="col-12 col-md-3">
+                                        <input type="text" id="searchInput" class="form-control" placeholder="Buscar...">
+                                    </div>
+
+                                    <!-- Filtros comunes (colapsables en celular, visibles en md+) -->
+                                    <div class="col-12 col-md-9 collapse d-md-block" id="collapseFiltrosComunes">
+                                        <div class="row g-2">
+                                            <div class="col-12 col-md-4">
+                                                <select id="filterComision" class="form-select">
+                                                    <option value="">Todas las Comisiones</option>
+                                                    <!-- Las opciones se generarán dinámicamente con JS -->
+                                                </select>
+                                            </div>
+                                            <div class="col-12 col-md-4">
+                                                <select id="sortSelect" class="form-select">
+                                                    <option value="nombre_asc">Nombre (A - Z)</option>
+                                                    <option value="nombre_desc">Nombre (Z - A)</option>
+                                                    <option value="inscripcion_asc">Nº Inscripción (Menor a Mayor)</option>
+                                                    <option value="inscripcion_desc">Nº Inscripción (Mayor a Menor)</option>
+                                                    <option value="depto_asc">Departamento (A - Z)</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-12 col-md-4">
+                                                <select id="turnoSelect" class="form-select">
+                                                    <option selected value="">Ambos turnos</option>
+                                                    <option value="1º">1° Turno</option>
+                                                    <option value="2º">2° Turno</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Sección 2: Filtro por rango (colapsable en celular, visible en md+) -->
+                            <div class="col-12 mt-3 pt-2 border-top">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small fw-bold text-uppercase text-secondary" style="letter-spacing: 0.4px;">
+                                        <i class="bi bi-funnel me-1 text-primary"></i>Filtro por rango
+                                    </span>
+                                    <button class="btn btn-sm btn-outline-secondary d-md-none py-0 px-2" type="button"
+                                        data-bs-toggle="collapse" data-bs-target="#collapseFiltroRango"
+                                        aria-expanded="false" aria-controls="collapseFiltroRango">
+                                        <i class="bi bi-arrows-expand me-1"></i>Rango
+                                    </button>
+                                </div>
+
+                                <div class="collapse d-md-block" id="collapseFiltroRango">
+                                    <div class="row g-2 align-items-center">
+                                        <div class="col-12 col-md-3">
+                                            <div class="input-group input-group-sm">
+                                                <span class="input-group-text bg-light fw-semibold text-secondary">
+                                                    Modo
+                                                </span>
+                                                <select id="rangeModeSelect" class="form-select" aria-label="Modo de rango">
+                                                    <option value="posicion" selected>Por posición (Nº)</option>
+                                                    <option value="alfabetico">Alfabético (A - Z)</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-2">
+                                            <input type="number" min="1" id="rangeDesdeInput"
+                                                class="form-control form-control-sm" placeholder="Desde Nº (ej: 1)"
+                                                aria-label="Rango desde">
+                                        </div>
+                                        <div class="col-6 col-md-2">
+                                            <input type="number" min="1" id="rangeHastaInput"
+                                                class="form-control form-control-sm" placeholder="Hasta Nº (ej: 150)"
+                                                aria-label="Rango hasta">
+                                        </div>
+                                        <div class="col-12 col-md-5 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                            <small id="rangeResumenInfo" class="text-muted" style="font-size: 0.8rem;">
+                                                Sin filtro de rango activo
+                                            </small>
+                                            <button type="button" id="btnLimpiarRango"
+                                                class="btn btn-sm btn-outline-secondary py-0 px-2 d-none"
+                                                title="Quitar filtro de rango">
+                                                <i class="bi bi-x-circle me-1"></i>Limpiar
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- ================================================================= -->
+                            <!-- BLOQUE REORGANIZADO: INTERRUPTOR Y BOTÓN DE DESCARGA -->
+                            <!-- ================================================================= -->
+                            <div class="col-12 d-flex flex-row align-items-center justify-content-center mt-4 gap-2">
+
+                                <!-- Interruptor tipo Botón: Se alinea milimétricamente con el otro -->
+                                <div>
+                                    <input type="checkbox" class="btn-check" id="viewToggle" autocomplete="off">
+                                    <label class="btn btn-outline-azul-institucional" for="viewToggle">
+                                        <i class="bi bi-plus-circle"></i> Más datos
+                                    </label>
+                                </div>
+
+                                <!-- Botón de descargas -->
+                                <div>
+                                    <button class="btn btn-outline-success" id="btnAbrirModalDescargas"
+                                        data-bs-toggle="modal" data-bs-target="#modalOpcionesDescarga">
+                                        <i class="bi bi-download"></i> Planillas
+                                    </button>
+                                </div>
+
+                                <!-- Botón de constancias -->
+                                <div>
+                                    <button class="btn btn-outline-azul-institucional" id="btnAbrirModalConstancias"
+                                        data-bs-toggle="modal" data-bs-target="#modalConstancias">
+                                        <i class="bi bi-file-earmark-text"></i> Constancias
+                                    </button>
+                                </div>
+
+                            </div>
+                        </div>
+
+
+                        <!-- REPORTE DINÁMICO (Mini Dashboard) -->
+                        <div class="mb-3">
+                            <h6 class="text-uppercase fw-bold text-secondary small mb-2" style="letter-spacing: 0.5px;">
+                                <i class="bi bi-people-fill me-1 text-primary"></i>Aspirantes
+                            </h6>
+                            <article class="row g-2 text-center" id="miniReporte">
+                                <section class="col-4">
+                                    <div class="card text-white shadow-sm border-0 h-100"
+                                        style="background-color: #073a86;">
+                                        <div class="card-body p-2 p-md-3">
+                                            <small class="text-uppercase fw-bold d-block text-truncate" style="font-size: 0.72rem;">Total</small>
+                                            <h3 class="mb-0 fw-bold fs-4 fs-md-3" id="dashTotal"><span class="skeleton-shimmer-light skeleton-kpi"></span></h3>
+                                        </div>
+                                    </div>
+                                </section>
+                                <section class="col-4">
+                                    <div class="card text-black shadow-sm border-black border-1 h-100"
+                                        style="background-color: #ffffff;">
+                                        <div class="card-body p-2 p-md-3">
+                                            <small class="text-uppercase fw-bold d-block text-truncate" style="font-size: 0.72rem;">Masculino</small>
+                                            <h3 class="mb-0 fw-bold fs-4 fs-md-3" id="dashM"><span class="skeleton-shimmer skeleton-kpi"></span></h3>
+                                        </div>
+                                    </div>
+                                </section>
+                                <section class="col-4">
+                                    <div class="card text-white shadow-sm border-0 h-100"
+                                        style="background-color: #c00505;">
+                                        <div class="card-body p-2 p-md-3">
+                                            <small class="text-uppercase fw-bold d-block text-truncate" style="font-size: 0.72rem;">Femenino</small>
+                                            <h3 class="mb-0 fw-bold fs-4 fs-md-3" id="dashF"><span class="skeleton-shimmer-light skeleton-kpi"></span></h3>
+                                        </div>
+                                    </div>
+                                </section>
+                            </article>
+                        </div>
+
+
+                        <!-- TABLA -->
+                        <div class="table-responsive tabla-aspirantes-scroll">
+                            <table class="table table-hover table-bordered align-middle text-nowrap mb-0">
+                                <thead class="table-light" id="tabla-aspirantes-head">
+                                    <tr>
+                                        <th class="text-center" style="width: 52px;">Nº</th>
+                                        <th>Apellido y Nombre</th>
+                                        <th>DNI</th>
+                                        <th>Comisión</th>
+                                        <th>Contacto Tutor</th>
+                                        <th class="text-center">Acciones</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabla-aspirantes-body" aria-busy="true">
+                                    <tr class="skeleton-row">
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 175px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                                    </tr>
+                                    <tr class="skeleton-row">
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 145px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                                    </tr>
+                                    <tr class="skeleton-row">
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 175px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                                    </tr>
+                                    <tr class="skeleton-row">
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 145px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                                    </tr>
+                                    <tr class="skeleton-row">
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-line-sm" style="width: 24px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 175px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-line" style="width: 78px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 56px;"></span></td>
+                                        <td><span class="skeleton-shimmer skeleton-pill" style="width: 120px;"></span></td>
+                                        <td class="text-center"><span class="skeleton-shimmer skeleton-btn"></span></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                    </div>
+                </article>
+
+
+                <!-- ========================================== -->
+                <!-- SUBPESTAÑA 1: CALENDARIO VISUAL               -->
+                <!-- ========================================== -->
+                <div class="tab-pane fade" id="tab-calendario" role="tabpanel" tabindex="0">
+                    <div class="container-fluid mt-3">
+                        <!-- El contenedor que usa FullCalendar -->
+                        <div id="calendar" style="min-height: 600px;"></div>
+                    </div>
+                </div>
+
+
+                <!-- ========================================== -->
+                <!-- SUBPESTAÑA 2: CRONOGRAMA DETALLADO         -->
+                <!-- ========================================== -->
+                <div class="tab-pane fade" id="tab-cronograma" role="tabpanel" tabindex="0">
+                    <div class="container-fluid mt-3">
+                        <section class=" d-flex row mb-3 justify-content-between align-content-center">
+
+                            <div class="col-12 col-md-4">
+                                <div class="dropdown shadow-sm">
+                                    <button
+                                        class="btn btn-azul-institucional-inverso dropdown-toggle w-100 d-flex justify-content-between align-items-center"
+                                        type="button" id="dropdownPlanillas" data-bs-toggle="dropdown"
+                                        aria-expanded="false">
+                                        <span><i class="bi bi-file-earmark-pdf me-2"></i> Descargar Cronogramas</span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end w-100 shadow"
+                                        aria-labelledby="dropdownPlanillas">
+                                        <li>
+                                            <button class="dropdown-item py-2" id="btnCronogramaMatematicas">
+                                                <i class="bi bi-calculator me-2"></i> Planificación Matemáticas
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button class="dropdown-item py-2" id="btnCronogramaDibujo">
+                                                <i class="bi bi-rulers me-2"></i> Planificación Dibujo
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <button class="dropdown-item py-2" id="btnCronogramaLengua">
+                                                <i class="bi bi-book me-2"></i> Planificación Lengua
+                                            </button>
+                                        </li>
+                                        <li>
+                                            <hr class="dropdown-divider">
+                                        </li>
+                                        <li>
+                                            <button class="dropdown-item py-2" id="btnDescargarCronogramaSemanal">
+                                                <i class="bi bi-calendar-week  me-2"></i> Descagar Semana Seleccionada
+                                            </button>
+                                        </li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-4 mb-4 mt-3 mt-md-0">
+                                <label for="buscadorGeneral" class="form-label fw-bold d-none">🔍 </label>
+                                <input type="text" id="buscadorGeneral" class="form-control"
+                                    placeholder="Buscar Docente o Comisión...">
+                            </div>
+
+                            <div class="col-12 col-md-3 ">
+                                <div class="input-group shadow-sm">
+                                    <!-- Etiqueta con el color institucional y el ícono -->
+                                    <span class="input-group-text fondo_rojo_institucional text-white border-0">
+                                        <i class="bi bi-calendar3 me-2"></i> Filtrar por
+                                    </span>
+
+                                    <!-- El select en blanco, sin bordes para mantener la limpieza del shadow-sm -->
+                                    <select class="form-select border-0 bg-white" id="filtro-semana-cronograma"
+                                        style="cursor: pointer;">
+                                        <option value="todas" selected>Todas las semanas</option>
+                                        <option value="1 ">Semana 1</option>
+                                        <option value="2">Semana 2</option>
+                                        <option value="3">Semana 3</option>
+                                        <option value="4">Semana 4</option>
+                                        <option value="5">Semana 5</option>
+                                        <option value="6">Semana 6</option>
+                                        <option value="7">Semana 7</option>
+                                        <option value="8">Semana 8</option>
+                                        <option value="9">Semana 9</option>
+                                        <option value="10">Semana 10</option>
+                                        <option value="11">Semana 11</option>
+                                        <option value="12">Semana 12</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- Tabla de Cronograma -->
+                        <div class="table-responsive bg-white rounded shadow-sm p-3">
+                            <table class="table table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Fecha y Hora</th>
+                                        <th>Docente y comisiones</th>
+                                        <th>Actividad del Día</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabla-cronograma-body">
+                                    <tr>
+                                        <!-- Colspan actualizado a 6 por la nueva columna -->
+                                        <td colspan="6" class="text-center text-muted py-4">
+                                            Cargando cronograma...
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+
+
+
+
+                <!-- PESTAÑA 3: Carga de Notas -->
+                <article class="tab-pane fade" id="notas" role="tabpanel">
+                    <section class="table-wrapper">
+
+                        <!-- Controles Superiores de Notas -->
+                        <section class="row g-3 align-items-end mb-3">
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold texto_azul_institucional">1. Comisión</label>
+                                <select id="selectComisionNotas" class="form-select">
+                                    <!-- Se llena con JS -->
+                                </select>
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label fw-bold texto_azul_institucional">2. Asignatura</label>
+                                <select id="selectAsignaturaNotas" class="form-select" disabled>
+                                    <option value="">Seleccione Asignatura...</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-6 d-flex justify-content-end gap-2">
+                                <button class="btn btn-outline-secondary" id="btnHabilitarEdicion">
+                                    ✏️ Habilitar Planilla
+                                </button>
+                                <button class="btn fondo_azul_institucional" id="btnGuardarNotas" disabled>
+                                    ☁️ Enviar al Servidor
+                                </button>
+                            </div>
+                        </section>
+
+                        <!-- Sub-Pestañas de Instancias de Evaluación -->
+                        <ul class="nav nav-tabs mb-3" id="notasSubTabs" role="tablist">
+
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active" id="seguimiento-tab" type="button">1º
+                                    Seguimiento</button>
+                            </li>  
+                            <!-- Sub-Pestañas de Instancias de Evaluación  -->
+                            
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link" id="ensayo-tab" type="button">Ensayo Examen</button>
+                            </li>
+                            
+                        </ul>
+
+                        <!-- TÍTULO DINÁMICO DE CONTEXTO -->
+                        <h5 id="tituloContextoNotas" class="text-center text-dark mb-2 fw-bold d-none">
+                            <!-- Se llena con JS -->
+                        </h5>
+
+                        <!-- Contenedor de la Planilla -->
+                        <div id="contenedorAdvertenciaPermiso" class="text-center mb-3 d-none">
+                            <span id="badgeAdvertenciaPermiso" class="d-inline-block bg-danger-subtle text-danger border border-danger px-3 py-2 rounded-2 fw-semibold shadow-sm" style="font-size: 0.9rem;">
+                                <i class="bi bi-exclamation-triangle-fill me-1"></i>
+                                Esta instancia ya fue cargada o el administrador no le asignó permisos para cargar esta instancia.
+                            </span>
+                        </div>
+
+                        <section class="alert alert-warning d-none" id="alertaBorradorNotas">
+                            ⚠️ Tenés notas sin guardar en el servidor. Están seguras en tu navegador, pero recordá
+                            presionar "Enviar al Servidor".
+                        </section>
+
+                        <section class="table-responsive">
+                            <table class="table table-bordered table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 15%;">DNI</th>
+                                        <th style="width: 55%;">Apellido y Nombre</th>
+                                        <th class="text-center text-primary fs-6" style="width: 30%;"
+                                            id="header-asignatura">
+                                            <!-- Se llena con JS -->
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabla-notas-body">
+                                    <tr>
+                                        <td colspan="3" class="text-center text-muted">Seleccioná una comisión y
+                                            asignatura para empezar.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </section>
+
+                    </section>
+                </article>
+
+
+
+                <!-- PESTAÑA 4:TRayectoria alumnos -->
+
+                <article class="tab-pane fade" id="trayectoria" role="tabpanel">
+
+                    <div class="d-flex justify-content-between align-items-center mb-3 mt-2">
+                        <h4 class="texto_azul_institucional mb-0 px-2">Trayectoria Histórica</h4>
+                        <div class="badge bg-warning text-dark fs-6 d-none" id="badgeAdminTrayectoria">
+                            Modo Auditoría (Admin)
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-4 align-items-center border-2 border-secondary p-3 rounded shadow-sm"
+                        style="top: 15px; z-index: 1000;">
+
+                        <div class="col-md-4">
+                            <input type="text" id="searchInputTrayectoria" class="form-control"
+                                placeholder="Buscar por nombre, DNI o ID...">
+                        </div>
+
+                        <div class="col-md-3">
+                            <select id="filterComisionTrayectoria" class="form-select">
+                                <option value="">Todas las Comisiones</option>
+                            </select>
+                        </div>
+
+                        <div class="col-md-3">
+                            <select id="sortSelectTrayectoria" class="form-select">
+                                <option value="nombre_asc">Nombre (A - Z)</option>
+                                <option value="nombre_desc">Nombre (Z - A)</option>
+                                <option value="inscripcion_asc">Nº Inscripción (Menor a Mayor)</option>
+                                <option value="inscripcion_desc">Nº Inscripción (Mayor a Menor)</option>
+                            </select>
+                        </div>
+                        <div class="col-12 col-md-2 d-flex  align-items-center">
+                            <button type="button" class="btn fondo_azul_institucional w-100 text-nowrap"
+                                data-bs-toggle="modal" data-bs-target="#modalDescargaNotas">
+                                <i class="bi bi-download me-1"></i> Descargar Notas
+                            </button>
+                        </div>
+                    </div>
+                    <div class="table-responsive shadow-sm rounded border tabla-fixed-header"
+                        style="max-height: 63vh !important;">
+                        <table
+                            class="table table-hover table-bordered table-striped align-middle text-center bg-white mb-0">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th rowspan="2" class="align-middle text-muted" style="width: 50px;">#</th>
+                                    <th rowspan="2" class="align-middle">Nº Insc.</th>
+                                    <th rowspan="2" class="align-middle text-start" style="min-width: 200px;">Apellido y
+                                        Nombre</th>
+                                    <th rowspan="2" class="align-middle">Comisión</th>
+
+                                    <th colspan="3" class="fondo_azul_institucional border-bottom-0">1° Evaluación</th>
+                                    <th colspan="3" class="fondo_rojo_institucional border-bottom-0 text-nowrap">Ensayo
+                                        Examen</th>
+
+                                    <th rowspan="2" class="align-middle bg-danger admin-col d-none">Auditar</th>
+                                </tr>
+                                <tr>
+                                    <th class="bg-light text-dark" style="width: 6%;">Mat</th>
+                                    <th class="bg-light text-dark" style="width: 6%;">Len</th>
+                                    <th class="bg-light text-dark" style="width: 6%;">Dib</th>
+
+                                    <th class="bg-light text-dark" style="width: 6%;">Mat</th>
+                                    <th class="bg-light text-dark" style="width: 6%;">Len</th>
+                                    <th class="bg-light text-dark" style="width: 6%;">Dib</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-trayectoria-body">
+                                <!-- Renderizado por JS -->
+                            </tbody>
+                            <tfoot class="table-light fw-bold border-top border-2 border-secondary"
+                                id="tabla-trayectoria-foot">
+                                <tr>
+                                    <td colspan="4" class="text-end pe-3 texto_azul_institucional">
+                                        <span>Promedios Generales:</span>
+                                        <button type="button" class="btn btn-sm btn-link text-primary p-0 ms-1 align-baseline text-decoration-none" id="btn-info-promedios-trayectoria" title="Información sobre el cálculo de promedios">
+                                            <i class="bi bi-info-circle-fill fs-6"></i>
+                                        </button>
+                                    </td>
+                                    <td id="prom-1er-mat" class="">-</td>
+                                    <td id="prom-1er-len" class="texto_azul_institucional">-</td>
+                                    <td id="prom-1er-dib" class="texto_azul_institucional">-</td>
+
+                                    <td id="prom-fin-mat" class="texto_azul_institucional">-</td>
+                                    <td id="prom-fin-len" class="texto_azul_institucional">-</td>
+                                    <td id="prom-fin-dib" class="texto_azul_institucional">-</td>
+
+                                    <td class="admin-col d-none"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </article>
+
+
+                <!-- PESTAÑA: Dashboard General -->
+                <article class="tab-pane fade px-3 px-md-0" id="dashboard" role="tabpanel">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4 mt-2">
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <h4 class="texto_azul_institucional mb-0"><i class="bi bi-pie-chart-fill me-2"></i>Reporte General de Inscripciones</h4>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-3 py-1"
+                                id="badgeComisionReporteInscriptos">Todas las Comisiones</span>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <label for="filterComisionDashboard" class="small fw-semibold text-secondary mb-0 text-nowrap">
+                                <i class="bi bi-funnel me-1 text-primary"></i>Comisión:
+                            </label>
+                            <select id="filterComisionDashboard" class="form-select form-select-sm shadow-xs w-auto" style="min-width: 210px;"
+                                aria-label="Filtrar reporte de inscripciones por comisión">
+                                <option value="">Todas las Comisiones</option>
+                            </select>
+                            <button type="button" class="btn btn-sm btn-azul-institucional-inverso shadow-xs text-nowrap"
+                                id="btnDescargarResumenInscriptosPDF" title="Descargar resumen del reporte en PDF">
+                                <i class="bi bi-file-earmark-pdf-fill me-1"></i>Descargar Resumen PDF
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="row g-3">
+                        <!-- Métrica Total -->
+                        <div class="col-12 col-md-4">
+                            <div class="card text-white shadow-sm h-100 border-0" style="background-color: #073a86;">
+                                <div class="card-body text-center d-flex flex-column justify-content-center">
+                                    <h5 class="text-uppercase fw-bold opacity-75">Total Aspirantes</h5>
+                                    <h1 class="display-4 fw-bold mb-0" id="dashGlobalTotal">0</h1>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Métricas de Turnos -->
+                        <div class="col-12 col-md-4">
+                            <div class="card bg-light shadow-sm h-100 border-0">
+                                <div class="card-body">
+                                    <h6 class="text-uppercase fw-bold text-muted mb-3">Distribución por Turno</h6>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <span class="fs-5">1º Turno 17:00 - 18:20</span>
+                                        <div class="d-flex align-items-baseline gap-2">
+                                            <h3 class="fw-bold text-dark mb-0" id="dashGlobalManana">0</h3>
+                                            <small class="text-muted fw-semibold" id="dashGlobalMananaPct">0,0%</small>
+                                        </div>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span class="fs-5">2º Turno 18:50 - 20:10</span>
+                                        <div class="d-flex align-items-baseline gap-2">
+                                            <h3 class="fw-bold text-dark mb-0" id="dashGlobalTarde">0</h3>
+                                            <small class="text-muted fw-semibold" id="dashGlobalTardePct">0,0%</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Métricas de Sexo -->
+                        <div class="col-12 col-md-4">
+                            <div class="card bg-light shadow-sm h-100 border-0">
+                                <div class="card-body">
+                                    <h6 class="text-uppercase fw-bold text-muted mb-3">Distribución por Sexo</h6>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span>Femenino</span>
+                                        <span class="badge rounded-pill fs-6" id="dashGlobalF"
+                                            style="background-color: #c00505;">0 (0,0%)</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <span>Masculino</span>
+                                        <span class="badge rounded-pill fs-6" id="dashGlobalM"
+                                            style="background-color: #073a86;">0 (0,0%)</span>
+                                    </div>
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>Otros (X)</span>
+                                        <span class="badge bg-dark rounded-pill fs-6" id="dashGlobalX">0 (0,0%)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+
+                    <!-- ========================================== -->
+                    <!-- FILA 2: DEPARTAMENTOS, COLEGIOS Y SALUD    -->
+                    <!-- ========================================== -->
+                    <section class="row g-3 mt-1">
+
+                        <!-- Procedencia (Todos los Departamentos) -->
+                        <div class="col-12 col-md-4 mb-3 mb-md-0">
+                            <div class="card bg-light shadow-sm h-100 border-0">
+                                <div class="card-body">
+                                    <h6 class="text-uppercase fw-bold text-muted mb-3">Distribución por Departamento
+                                    </h6>
+
+                                    <!-- Contenedor con scroll -->
+                                    <div style="max-height: 200px; overflow-y: auto; padding-right: 5px;">
+                                        <ul class="list-group list-group-flush bg-transparent" id="listaProcedencia">
+                                            <!-- Se llena dinámicamente con JS -->
+                                            <li class="list-group-item bg-transparent">Ejemplo Depto 1</li>
+                                            <li class="list-group-item bg-transparent">Ejemplo Depto 2</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Procedencia (Todos los Colegios) -->
+                        <div class="col-12 col-md-4 mb-3 mb-md-0">
+                            <div class="card bg-light shadow-sm h-100 border-0">
+                                <div class="card-body">
+                                    <h6 class="text-uppercase fw-bold text-muted mb-3">Distribución por Colegios</h6>
+
+                                    <!-- Contenedor con scroll -->
+                                    <div style="max-height: 200px; overflow-y: auto; padding-right: 5px;">
+                                        <ul class="list-group list-group-flush bg-transparent" id="listaColegios">
+                                            <!-- Se llena dinámicamente con JS -->
+                                            <li class="list-group-item bg-transparent">Ejemplo Colegio 1</li>
+                                            <li class="list-group-item bg-transparent">Ejemplo Colegio 2</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- === TARJETA DASHBOARD SALUD === -->
+                        <div class="col-12 col-md-4 mb-3 mb-md-0">
+                            <div class="card text-white fondo_rojo_institucional shadow-sm h-100 border-0">
+                                <div class="card-body">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <h5 class="card-title mb-0">Afecciones de Salud</h5>
+                                        <button class="btn btn-sm btn-light rounded-circle" id="btnVerListaSalud"
+                                            title="Ver lista detallada">
+                                            <i class="fas fa-eye text-danger"></i>
+                                        </button>
+                                    </div>
+                                    <!-- Contador grande -->
+                                    <p class="card-text display-4 fw-bold mt-3 mb-0" id="dashSaludTotal">0</p>
+                                    <small class="d-block mt-1 opacity-75 fw-semibold" id="dashSaludPct">0,0% del recorte</small>
+                                </div>
+                            </div>
+                        </div>
+
+                    </section>
+
+                    <!-- ========================================================= -->
+                    <!-- FILA 3A: CUADRO COMPARATIVO POR COMISIÓN (VISTA GENERAL)  -->
+                    <!-- ========================================================= -->
+                    <section class="mt-4" id="seccionComparativaComisionesReporte">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <h6 class="mb-0 fw-bold text-uppercase small" style="color: #073a86;">
+                                    <i class="bi bi-diagram-3-fill me-1"></i> Cuadro Comparativo por Comisión
+                                </h6>
+                                <span class="badge bg-light text-dark border" id="badgeTotalComisionesReporte">0 comisiones</span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive" style="max-height: 55vh; overflow-y: auto;">
+                                    <table class="table table-striped table-hover align-middle mb-0 text-nowrap">
+                                        <thead class="table-azul-institucional sticky-top" style="z-index: 5;">
+                                            <tr>
+                                                <th>Comisión</th>
+                                                <th class="text-center">Turno</th>
+                                                <th class="text-center">Total (% Padrón)</th>
+                                                <th class="text-center">Masculino</th>
+                                                <th class="text-center">Femenino</th>
+                                                <th class="text-center">Otros (X)</th>
+                                                <th class="text-center">Alertas Salud</th>
+                                                <th class="text-center">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyComparativoComisionesReporte">
+                                            <tr>
+                                                <td colspan="8" class="text-center text-muted py-4">Cargando comparativa de comisiones...</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- ========================================================= -->
+                    <!-- FILA 3B: LISTADO NOMINADO RÁPIDO (COMISIÓN INDIVIDUAL)    -->
+                    <!-- ========================================================= -->
+                    <section class="mt-4 d-none" id="seccionNominadaComisionReporte">
+                        <div class="card shadow-sm border-0">
+                            <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <h6 class="mb-0 fw-bold text-uppercase small" style="color: #073a86;" id="tituloNominadoComisionReporte">
+                                        <i class="bi bi-people-fill me-1"></i> Listado Nominado
+                                    </h6>
+                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="badgeConteoNominadoComision">0 aspirantes</span>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" id="btnVolverTodasComisionesReporte">
+                                    <i class="bi bi-arrow-left me-1"></i>Ver todas las comisiones
+                                </button>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive" style="max-height: 60vh; overflow-y: auto;">
+                                    <table class="table table-striped table-hover align-middle mb-0 text-nowrap">
+                                        <thead class="table-azul-institucional sticky-top" style="z-index: 5;">
+                                            <tr>
+                                                <th class="text-center" style="width: 48px;">Nº</th>
+                                                <th>Nº Insc.</th>
+                                                <th>Apellido y Nombre</th>
+                                                <th>DNI</th>
+                                                <th class="text-center">Turno</th>
+                                                <th>Colegio / Depto.</th>
+                                                <th>Contacto Tutor</th>
+                                                <th class="text-center">Acciones</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyNominadoComisionReporte">
+                                            <tr>
+                                                <td colspan="8" class="text-center text-muted py-4">Seleccioná una comisión para ver su nómina.</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                </article>
+
+
+
+            </section>
+        </main>
+        <footer id="footer">
+            <div class="footer-principal">
+
+                <figure class="footer-logo">
+                    <a href="https://it.unt.edu.ar">
+                        <img src="assets/logo-it.jpg" alt="Logo Instituto Técnico">
+                    </a>
+                </figure>
+
+                <div class="footer-info">
+                    <p>Gral. Paz 920 - CP 4000</p>
+                    <p>San Miguel de Tucumán - Tucumán - Argentina</p>
+                    <p class="footer-cue">CUE: 909000400</p>
+                </div>
+
+                <div class="footer-redes">
+                    <a href="https://www.instagram.com/institutotecnico.unt" aria-label="Instagram">📷</a>
+                    <a href="#" aria-label="WhatsApp">💬</a>
+                    <a href="#" aria-label="Email">✉️</a>
+                    <a href="https://www.facebook.com/tecnicoUNT" aria-label="Facebook">📘</a>
+                </div>
+
+            </div>
+
+            <div class="footer-copyright">
+                <p>Copyright © 2026 | Instituto Técnico - UNT</p>
+            </div>
+        </footer>
+    </section>
+
+
+
+    <!-- Modal Específico: Ficha de Aspirante -->
+    <article class="modal fade" id="modalFichaAlumno" tabindex="-1" aria-labelledby="modalFichaLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header fondo_azul_institucional text-white">
+                    <h4 class="modal-title" id="modalFichaLabel">FICHA DEL ASPIRANTE</h4>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Cerrar"></button>
+                </div>
+                <div class="modal-body">
+                    <!-- Sección: Datos Personales -->
+                    <h6 class="texto_azul_institucional border-bottom pb-2 mb-3 fs-5">Datos Personales</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-12 "><strong>Aspirante:</strong> <span id="ficha-nombre"></span></div>
+                        <div class="col-md-12"><strong>Nº Inscripción:</strong> <span id="ficha-inscripcion"></span>
+                        </div>
+                        <div class="col-md-4"><strong>DNI:</strong> <span id="ficha-dni"></span></div>
+                        <div class="col-md-2"><strong>Sexo:</strong> <span id="ficha-sexo"></span></div>
+                        <div class="col-md-6"><strong>Nacimiento:</strong> <span id="ficha-nac"></span></div>
+                        <div class="col-md-12"><strong>Domicilio:</strong> <span id="ficha-domicilio"></span></div>
+                        <div class="col-md-12"><strong>Enfermedades/Datos Médicos:</strong> <span id="ficha-enfermedad"
+                                class="texto_rojo_institucional fw-bold"></span></div>
+                    </div>
+
+                    <!-- Sección: Datos del Tutor -->
+                    <h6 class="texto_azul_institucional border-bottom pb-2 mb-3 fs-5">Datos del Responsable</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-12"><strong>Responsable:</strong> <span id="ficha-tutor"></span> (<span
+                                id="ficha-relacion"></span>)</div>
+                        <div class="col-md-12"><strong>Ocupación:</strong> <span id="ficha-ocupacion"></span></div>
+                        <div class="col-md-6"><strong>Teléfono Principal:</strong> <span id="ficha-tel1"></span></div>
+                        <div class="col-md-6"><strong>Teléfono Alt:</strong> <span id="ficha-tel2"></span></div>
+                    </div>
+
+                    <!-- Sección: Datos Académicos -->
+                    <h6 class="texto_azul_institucional border-bottom pb-2 mb-3 fs-5">Datos Académicos</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-12"><strong>Colegio de Origen:</strong> <span id="ficha-colegio"></span>
+                        </div>
+                        <div class="col-md-12"><strong>Turno Escuela:</strong> <span id="ficha-turno-esc"></span></div>
+                    </div>
+
+                    <!-- Sección: Datos curso de apoyo -->
+                    <h6 class="texto_azul_institucional border-bottom pb-2 mb-3 fs-5">Datos Curso de Apoyo</h6>
+                    <div class="row g-2 mb-4">
+                        <div class="col-md-12"><strong>Comision:</strong> <span id="ficha-comision"></span></div>
+                        <div class="col-md-12"><strong>Turno Cursillo:</strong> <span id="ficha-turno-cur"></span></div>
+                        <div class="col-md-12"><strong>Docente:</strong> <span id="ficha-docente"></span></div>
+                    </div>
+
+                    <!-- Sección: Observaciones -->
+                    <h6 class="texto_azul_institucional border-bottom pb-2 mb-3 fs-5">Observaciones</h6>
+                    <div class="row g-2">
+                        <div class="col-12">
+                            <p id="ficha-observaciones" class="mb-0 text-black fst-italic"></p>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </article>
+
+
+
+
+
+<!-- Modal de Opciones de Descarga de Notas (PDF / Excel) -->
+<div class="modal fade" id="modalDescargaNotas" tabindex="-1" aria-labelledby="modalDescargaNotasLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            
+            <!-- Cabecera institucional -->
+            <div class="modal-header text-white" style="background-color: #1b396a;">
+                <h5 class="modal-title fs-6 fw-bold" id="modalDescargaNotasLabel">
+                    <i class="bi bi-file-earmark-arrow-down me-2"></i>Exportar Reportes de Calificaciones
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+
+            <!-- Cuerpo con opciones y selector de formato -->
+            <div class="modal-body p-4">
+                
+                <!-- Selector de Formato (PDF vs Excel) -->
+                <div class="mb-4 p-3 bg-light rounded-3 border">
+                    <label class="form-label small fw-bold text-secondary mb-2">Formato de Exportación:</label>
+                    <div class="btn-group w-100" role="group" aria-label="Selector de Formato">
+                        <input type="radio" class="btn-check" name="formatoExportacion" id="formatoPdf" value="pdf" checked>
+                        <label class="btn btn-outline-danger btn-sm fw-semibold" for="formatoPdf">
+                            <i class="bi bi-file-earmark-pdf-fill me-1"></i> Documento PDF
+                        </label>
+
+                        <input type="radio" class="btn-check" name="formatoExportacion" id="formatoExcel" value="excel">
+                        <label class="btn btn-outline-success btn-sm fw-semibold" for="formatoExcel">
+                            <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Planilla Excel (CSV)
+                        </label>
+                    </div>
+                </div>
+
+                <p class="text-muted small mb-3 text-center">Seleccioná la etapa o reporte que querés exportar:</p>
+                
+                <div class="d-grid gap-2">
+                    <!-- Opción 1 -->
+                    <button type="button" class="btn btn-outline-dark text-start py-2 px-3 d-flex justify-content-between align-items-center shadow-sm" id="btn-descargar-es">
+                        <span><i class="bi bi-file-earmark-text text-secondary me-2"></i> 1º Evaluación de Seguimiento</span>
+                        <i class="bi bi-download small text-muted"></i>
+                    </button>
+                    
+                    <!-- Opción 2 -->
+                    <button type="button" class="btn btn-outline-dark text-start py-2 px-3 d-flex justify-content-between align-items-center shadow-sm" id="btn-descargar-ee">
+                        <span><i class="bi bi-file-earmark-text text-primary me-2"></i> Ensayo de Examen</span>
+                        <i class="bi bi-download small text-muted"></i>
+                    </button>
+                    
+                    <!-- Opción 3 (Consolidado) -->
+                    <button type="button" class="btn text-white text-start py-2 px-3 d-flex justify-content-between align-items-center shadow-sm" id="btn-descargar-todo" style="background-color: #1b396a; border-color: #1b396a;">
+                        <span><i class="bi bi-file-earmark-spreadsheet-fill text-warning me-2"></i> Descargar Todo (Consolidado)</span>
+                        <i class="bi bi-download small text-white-50"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Pie de modal -->
+            <div class="modal-footer bg-light py-2">
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+    <!-- ================================================================= -->
+    <!-- MODAL: OPCIONES DE DESCARGA DE PLANILLAS -->
+    <!-- ================================================================= -->
+    <div class="modal fade" id="modalOpcionesDescarga" tabindex="-1" aria-labelledby="modalOpcionesDescargaLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered"> <!-- Centrado verticalmente para mejor UX -->
+            <div class="modal-content">
+
+                <!-- Cabecera del Modal -->
+                <div class="modal-header  fondo_azul_institucional">
+                    <h5 class="modal-title" id="modalOpcionesDescargaLabel"> Seleccionar Tipo de Planilla</h5>
+                    <button type="button" class="btn-close-white btn-close" data-bs-dismiss="modal"
+                        aria-label="Cerrar"></button>
+                </div>
+
+                <!-- Cuerpo del Modal -->
+                <div class="modal-body p-3">
+                    
+                    <!-- Mensaje informativo -->
+                    <div class="alert alert-info py-2 mb-3 text-center" role="alert" style="font-size: 0.85rem;">
+                        <i class="bi bi-info-circle me-1"></i> <strong>Nota:</strong> Las descargas de cursillo respetan las búsquedas, filtros y el orden actual de la tabla.
+                    </div>
+
+                    <p id="comision-seleccionada-modal" class="fs-5 text-center text-dark fw-bold mb-1"></p>
+                    <p id="rango-seleccionado-modal" class="small text-center text-primary fw-semibold mb-3 d-none"></p>
+
+                    <!-- ========================================== -->
+                    <!-- SECCIÓN 1: PLANILLAS DEL CURSILLO / COMISIONES -->
+                    <!-- ========================================== -->
+                    <div class="mb-4">
+                        <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom">
+                            <i class="bi bi-journal-bookmark text-primary"></i>
+                            <span class="small fw-bold text-uppercase text-secondary" style="letter-spacing: 0.5px;">Planillas de Cursillo y Comisiones</span>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button class="btn btn-outline-dark d-flex justify-content-between align-items-center py-2 px-3 shadow-xs"
+                                id="btnDescargarListadoCompleto">
+                                <span><i class="bi bi-people-fill me-2 text-primary"></i> Listado General (Padrón Completo)</span>
+                                <i class="bi bi-download small text-muted"></i>
+                            </button>
+
+                            <button class="btn btn-outline-dark d-flex justify-content-between align-items-center py-2 px-3 shadow-xs"
+                                id="btnDescargarComisiones">
+                                <span><i class="bi bi-collection-fill me-2 text-secondary"></i> Listado por Comisiones</span>
+                                <i class="bi bi-download small text-muted"></i>
+                            </button>
+
+                            <button class="btn btn-outline-dark d-flex justify-content-between align-items-center py-2 px-3 shadow-xs"
+                                id="btnDescargarAsistenciaMensual">
+                                <span><i class="bi bi-calendar-month me-2 text-success"></i> Asistencia Mensual Cursillo</span>
+                                <i class="bi bi-download small text-muted"></i>
+                            </button>
+
+                            <button class="btn btn-outline-dark d-flex justify-content-between align-items-center py-2 px-3 shadow-xs"
+                                id="btnDescargarPlanillaObservaciones">
+                                <span><i class="bi bi-clipboard-data me-2 text-warning text-dark"></i> Planilla de Observaciones Cursillo</span>
+                                <i class="bi bi-download small text-muted"></i>
+                            </button>
+
+                            <button class="btn btn-outline-dark d-flex justify-content-between align-items-center d-none"
+                                id="btnDescargarAsistenciaSemanal">
+                                <span><i class="bi bi-calendar-week me-2"></i> Asistencia Semanal</span>
+                                <i class="bi bi-download"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- ========================================== -->
+                    <!-- SECCIÓN 2: PLANILLAS PARA EXÁMENES DE INGRESO -->
+                    <!-- ========================================== -->
+                    <div class="p-3 rounded-3" style="background-color: #f0f4fa; border: 1px solid #d0dcee;">
+                        <div class="d-flex align-items-center gap-2 mb-2 pb-1 border-bottom border-secondary-subtle">
+                            <i class="bi bi-mortarboard-fill" style="color: #1b396a;"></i>
+                            <span class="small fw-bold text-uppercase" style="color: #1b396a; letter-spacing: 0.5px;">Exámenes de Ingreso Oficial</span>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button class="btn text-white d-flex justify-content-between align-items-center py-2.5 px-3 shadow-xs"
+                                id="btnAbrirModalGruposExamen" style="background-color: #1b396a; border-color: #1b396a;">
+                                <span><i class="bi bi-diagram-3-fill me-2 text-warning"></i> Asistencia por Grupos / Aulas (Personalizado Docente)</span>
+                                <span class="badge bg-warning text-dark"><i class="bi bi-gear-fill me-1"></i>Configurar</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Pie del Modal -->
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- ================================================================= -->
+    <!-- MODAL: ASISTENCIA A EXÁMENES POR GRUPOS / AULAS -->
+    <!-- ================================================================= -->
+    <div class="modal fade" id="modalGruposExamen" tabindex="-1" aria-labelledby="modalGruposExamenLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content shadow-lg border-0">
+                
+                <div class="modal-header fondo_azul_institucional text-white">
+                    <h5 class="modal-title fs-6 fw-bold" id="modalGruposExamenLabel">
+                        <i class="bi bi-diagram-3-fill me-2"></i>Distribución de Asistencia a Exámenes por Grupos / Aulas
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body p-4">
+                    <div class="alert alert-light border shadow-xs mb-3 d-flex align-items-center gap-2">
+                        <i class="bi bi-info-circle-fill text-primary fs-5"></i>
+                        <span class="small text-secondary">
+                            El padrón se ordenará <strong>alfabéticamente de la A a la Z</strong>. Cada grupo se generará en una hoja independiente con campos de firma para el docente y gabinete/aula.
+                        </span>
+                    </div>
+
+                    <div class="row g-3 align-items-center mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-dark mb-1">
+                                <i class="bi bi-people me-1 text-primary"></i> Total Aspirantes:
+                            </label>
+                            <input type="text" class="form-control fw-bold bg-light" id="inputTotalAspirantesGrupos" value="0" readonly>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label for="inputCantidadGrupos" class="form-label small fw-bold text-dark mb-1">
+                                <i class="bi bi-grid-3x3-gap me-1 text-primary"></i> Cantidad de Grupos:
+                            </label>
+                            <input type="number" class="form-control fw-bold" id="inputCantidadGrupos" min="1" max="50" value="10">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold text-dark mb-1 d-block">
+                                <i class="bi bi-chat-left-text me-1 text-primary"></i> Columna Observaciones:
+                            </label>
+                            <div class="form-check form-switch p-0 pt-1 d-flex align-items-center gap-2">
+                                <input class="form-check-input ms-0 cursor-pointer" type="checkbox" role="switch" id="checkIncluirObservaciones" style="width: 2.4em; height: 1.25em;">
+                                <label class="form-check-label small text-muted cursor-pointer" for="checkIncluirObservaciones" id="labelCheckObservaciones">
+                                    Deshabilitada
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel de Cálculo Dinámico de Distribución -->
+                    <div class="card bg-light border-0 shadow-xs p-3 mb-4">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <h6 class="small fw-bold text-uppercase text-secondary mb-0">
+                                <i class="bi bi-calculator me-1"></i> Resumen de Reparto y Rebalse:
+                            </h6>
+                            <span class="badge bg-primary text-white" id="badgeDistribucionResumen">Base: 0 alumnos / grupo</span>
+                        </div>
+
+                        <div id="contenedorConfiguracionRebalse">
+                            <p class="text-muted small mb-0" id="textoDetalleRebalse">Configurando distribución...</p>
+                            <!-- Los checkboxes o selects de rebalse se renderizarán acá dinámicamente -->
+                            <div class="row g-2 mt-2" id="grillaAsignacionRebalse"></div>
+                        </div>
+                    </div>
+
+                    <!-- Planilla General de Asistencia para Coordinadores (Todas las asignaturas por Grupo) -->
+                    <div class="mb-3 pb-3 border-bottom">
+                        <h6 class="small fw-bold text-uppercase text-dark mb-2">
+                            <i class="bi bi-file-earmark-spreadsheet-fill me-1 text-primary"></i> Planilla General de Asistencia (Coordinación):
+                        </h6>
+                        <button type="button" class="btn btn-outline-dark w-100 py-2.5 px-3 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-xs hover-shadow" id="btnDescargarGrupoGeneral" style="border-color: #073a86; background-color: #f7f9fc;">
+                            <div class="d-flex align-items-center text-start">
+                                <i class="bi bi-collection-fill me-2 fs-5" style="color: #073a86;"></i>
+                                <div>
+                                    <span class="fw-bold d-block text-dark">Planilla General de Asistencia para Coordinadores</span>
+                                    <small class="text-muted">Incluye Matemática, Lengua y Dibujo Técnico distribuidos por grupo</small>
+                                </div>
+                            </div>
+                            <span class="badge text-white px-3 py-2" style="background-color: #073a86;">
+                                <i class="bi bi-download me-1"></i>Descargar PDF
+                            </span>
+                        </button>
+                    </div>
+
+                    <!-- Botones de Descarga por Asignatura -->
+                    <h6 class="small fw-bold text-uppercase text-dark mb-2">
+                        <i class="bi bi-download me-1 text-primary"></i> Descargar Planilla por Asignatura:
+                    </h6>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-outline-danger w-100 py-2.5 d-flex flex-column align-items-center justify-content-center shadow-sm" id="btnDescargarGrupoMatematica">
+                                <span class="fw-bold"><i class="bi bi-calculator me-1"></i> Matemática</span>
+                                <small class="text-muted" style="font-size: 0.72rem;">Fecha: 11/11/26</small>
+                            </button>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-outline-primary w-100 py-2.5 d-flex flex-column align-items-center justify-content-center shadow-sm" id="btnDescargarGrupoLengua">
+                                <span class="fw-bold"><i class="bi bi-book me-1"></i> Lengua</span>
+                                <small class="text-muted" style="font-size: 0.72rem;">Fecha: 13/11/26</small>
+                            </button>
+                        </div>
+                        <div class="col-md-4">
+                            <button type="button" class="btn btn-outline-secondary w-100 py-2.5 d-flex flex-column align-items-center justify-content-center shadow-sm" id="btnDescargarGrupoDibujo">
+                                <span class="fw-bold"><i class="bi bi-pencil-square me-1"></i> Dibujo Técnico</span>
+                                <small class="text-muted" style="font-size: 0.72rem;">Fecha: 16/11/26</small>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- =================================================== -->
+    <!-- === NUEVO MODAL: LISTA DE ALUMNOS CON AFECCIONES === -->
+    <!-- =================================================== -->
+    <article class="modal fade" id="modalListaSalud" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header fondo_rojo_institucional text-white">
+                    <h5 class="modal-title">Alumnos con Afecciones de Salud</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0"> <!-- p-0 para que la tabla ocupe todo -->
+
+                    <div class="table-responsive m-0 m-md-2 rounded-1">
+                        <table class="table table-striped table-hover align-middle mb-0">
+                            <thead class="table-primary">
+                                <tr>
+                                    <th>Nº ins.</th>
+                                    <th>Nombre Completo</th>
+                                    <th>DNI</th>
+                                    <th>Comisión</th>
+                                    <th>Enfermedad/Afección</th>
+                                    <th class="text-center">Acción</th>
+                                </tr>
+                            </thead>
+                            <!-- 👉 ACÁ INYECTAREMOS LA LISTA -->
+                            <tbody id="tbodySalud">
+                                <!-- Las filas se generan por JS -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                    <button id="btnDescargarSalud" class="btn fondo_rojo_institucional btn-outline-danger">Descargar
+                        Planilla</button>
+                </div>
+            </div>
+        </div>
+    </article>
+
+
+
+    <!-- =================================================== -->
+    <!-- === MODAL: GENERADOR DE CONSTANCIAS DE ALUMNOS === -->
+    <!-- =================================================== -->
+    <div class="modal fade" id="modalConstancias" tabindex="-1" aria-labelledby="modalConstanciasLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header fondo_azul_institucional text-white">
+                    <h5 class="modal-title fs-6 fw-bold" id="modalConstanciasLabel">
+                        <i class="bi bi-file-earmark-text me-2"></i>Generador de Constancias de Alumnos
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                </div>
+
+                <div class="modal-body p-3 p-md-4">
+                    <!-- Bloque Superior: Redacción de la plantilla -->
+                    <div class="card border shadow-xs mb-3 bg-light">
+                        <div class="card-body p-3">
+                            <div class="row g-2 mb-2">
+                                <div class="col-md-6">
+                                    <label for="inputSubtituloConstancia" class="form-label fw-bold text-dark mb-1 small text-uppercase">
+                                        <i class="bi bi-card-heading me-1 text-primary"></i>Subtítulo debajo de "Instituto Técnico"
+                                    </label>
+                                    <input type="text" id="inputSubtituloConstancia" class="form-control form-control-sm"
+                                        placeholder="Ej: Curso de Apoyo - Ingreso a 1° año del ciclo lectivo 2027 (dejar vacío para omitir)">
+                                </div>
+                                <div class="col-md-6">
+                                    <label for="inputPieConstancia" class="form-label fw-bold text-dark mb-1 small text-uppercase">
+                                        <i class="bi bi-layout-text-sidebar-reverse me-1 text-primary"></i>Frase del pie de página
+                                    </label>
+                                    <input type="text" id="inputPieConstancia" class="form-control form-control-sm"
+                                        placeholder="Ej: Instituto Técnico - Universidad Nacional de Tucumán">
+                                </div>
+                            </div>
+
+                            <div class="row g-2 align-items-center mb-2">
+                                <div class="col-md-auto">
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" role="switch" id="switchFechaActualConstancia" checked>
+                                        <label class="form-check-label small fw-semibold text-dark" for="switchFechaActualConstancia">
+                                            Usar fecha actual en encabezado
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md d-none" id="contenedorFechaManualConstancia">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-white text-muted">San Miguel de Tucumán,</span>
+                                        <input type="text" id="inputFechaManualConstancia" class="form-control"
+                                            placeholder="Ej: 13 de noviembre de 2026">
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                <label for="textareaPlantillaConstancia" class="form-label fw-bold text-dark mb-0 small text-uppercase">
+                                    <i class="bi bi-pencil-square me-1 text-primary"></i>Cuerpo de la constancia
+                                </label>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small"
+                                        data-marcador-constancia="{{NOMBRE}}" title="Insertar Nombre y Apellido del alumno">
+                                        + <strong>{{NOMBRE}}</strong>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small"
+                                        data-marcador-constancia="{{DNI}}" title="Insertar DNI del alumno">
+                                        + <strong>{{DNI}}</strong>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small"
+                                        data-marcador-constancia="{{INSTITUCION}}" title="Insertar Institución educativa del alumno">
+                                        + <strong>{{INSTITUCION}}</strong>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small"
+                                        data-marcador-constancia="{{DIA}}" title="Insertar número de día">
+                                        + <strong>{{DIA}}</strong>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small"
+                                        data-marcador-constancia="{{MES}}" title="Insertar mes en palabras">
+                                        + <strong>{{MES}}</strong>
+                                    </button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 small"
+                                        data-marcador-constancia="{{ANIO}}" title="Insertar año">
+                                        + <strong>{{ANIO}}</strong>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <textarea id="textareaPlantillaConstancia" class="form-control form-control-sm" rows="4"
+                                placeholder="Escribí el texto de la constancia usando {{NOMBRE}}, {{DNI}}, {{INSTITUCION}}, {{DIA}}, {{MES}} y {{ANIO}}..."></textarea>
+
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                <small class="text-muted" style="font-size: 0.78rem;">
+                                    Marcadores: <code>{{NOMBRE}}</code> · <code>{{DNI}}</code> · <code>{{INSTITUCION}}</code> · <code>{{DIA}}</code> · <code>{{MES}}</code> · <code>{{ANIO}}</code>.
+                                    El sector inferior derecho del PDF queda libre para firma digital.
+                                </small>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <input type="checkbox" class="btn-check" id="toggleRecuadrosConstancia" autocomplete="off">
+                                    <label class="btn btn-sm btn-outline-dark" for="toggleRecuadrosConstancia" id="labelToggleRecuadrosConstancia"
+                                        title="Activar o desactivar recuadros negros alrededor de cada párrafo">
+                                        <i class="bi bi-bounding-box me-1"></i>Recuadros: No
+                                    </label>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnRestaurarPlantillaConstancia">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Restaurar texto
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-azul-institucional" id="btnVistaPreviaConstancia">
+                                        <i class="bi bi-eye me-1"></i>Vista previa PDF
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Barra de búsqueda y acciones en lote -->
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="input-group input-group-sm" style="max-width: 340px;">
+                            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+                            <input type="text" id="buscadorConstancias" class="form-control"
+                                placeholder="Buscar por apellido, nombre, DNI o escuela...">
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <span class="small text-muted">
+                                Visibles: <strong id="constanciasConteoVisibles">0</strong> ·
+                                Seleccionados: <strong id="constanciasConteoSeleccionados" class="text-primary">0</strong>
+                            </span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSeleccionarVisiblesConstancias">
+                                <i class="bi bi-check2-square me-1"></i>Seleccionar visibles
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnLimpiarSeleccionConstancias">
+                                Limpiar
+                            </button>
+                            <button type="button" class="btn btn-sm btn-azul-institucional-inverso" id="btnDescargarConstanciasZip" disabled>
+                                <i class="bi bi-file-zip me-1"></i>Descargar seleccionadas (.zip)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Tabla alfabética de alumnos -->
+                    <div class="table-responsive border rounded" style="max-height: 360px; overflow-y: auto;">
+                        <table class="table table-striped table-hover align-middle mb-0">
+                            <thead class="table-azul-institucional sticky-top" style="z-index: 5;">
+                                <tr>
+                                    <th class="text-center" style="width: 46px;">Sel.</th>
+                                    <th>Apellido y Nombre</th>
+                                    <th class="text-center" style="width: 130px;">DNI</th>
+                                    <th>Institución</th>
+                                    <th class="text-center" style="width: 155px;">Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyConstancias">
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">Cargando alumnos...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="modal-footer bg-light py-2">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FullCalendar JS -->
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.10/index.global.min.js"></script>
+    <!-- Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <!-- Librerías para exportar a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+    <!-- Librería para comprimir descargas en lote (ZIP) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <!-- App local -->
+    <script type="module" src="js/main.js"></script>
+
+</body>
+
+</html>

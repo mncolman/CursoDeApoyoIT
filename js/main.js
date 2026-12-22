@@ -149,9 +149,43 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
 
+    const obtenerAspirantesReporteInscriptosActual = () => {
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        return UI.filtrarAspirantesPorComisionReporte(aspirantesGlobales, comisionReporte);
+    };
+
+    document.getElementById('filterComisionDashboard')?.addEventListener('change', (e) => {
+        UI.renderizarDashboardGeneral(aspirantesGlobales, e.target.value);
+    });
+
+    document.getElementById('btnDescargarResumenInscriptosPDF')?.addEventListener('click', () => {
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        Utils.descargarReporteInscriptosPDF(aspirantesGlobales, comisionReporte);
+    });
+
+    document.getElementById('btnVolverTodasComisionesReporte')?.addEventListener('click', () => {
+        const select = document.getElementById('filterComisionDashboard');
+        if (select) select.value = '';
+        UI.renderizarDashboardGeneral(aspirantesGlobales, '');
+    });
+
+    document.getElementById('tbodyComparativoComisionesReporte')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-filtrar-comision-reporte');
+        if (!btn) return;
+        const com = btn.dataset.comision || '';
+        const select = document.getElementById('filterComisionDashboard');
+        if (select) select.value = com;
+        UI.renderizarDashboardGeneral(aspirantesGlobales, com);
+    });
+
+    document.getElementById('tbodyNominadoComisionReporte')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('.btn-abrir-ficha');
+        if (!btn) return;
+        UI.abrirFicha(aspirantesGlobales, btn.dataset.id);
+    });
+
     document.getElementById('btnDescargarSalud').addEventListener('click', () => {
-        // Si ya tenés la lista filtrada guardada en memoria, se la pasás directo
-        const alumnosConSalud = aspirantesGlobales.filter(a => (a.enfermedad).trim() !== '');
+        const alumnosConSalud = obtenerAspirantesReporteInscriptosActual().filter(UI.tieneAfeccionSaludValida);
         Utils.descargarPlanillaSaludPDF(alumnosConSalud);
     });
 
@@ -169,63 +203,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 
-    /*
-    // =================================================================
-    // TOGGLE VISIBILIDAD DE CONTRASEÑA (Protegido con DOMContentLoaded)
-    // =================================================================
-    document.addEventListener('DOMContentLoaded', () => {
-        
-        const btnVerClave = document.getElementById('btnVerClave');
-        
-        // Verificamos que el botón realmente exista en esta página
-        if (btnVerClave) {
-            btnVerClave.addEventListener('click', function (e) {
-                
-                // Escudo anti-celulares: evita que el input pierda el foco
-                e.preventDefault(); 
-                
-                const inputClave = document.getElementById('loginClave');
-                const iconoOjo = document.getElementById('iconoOjo');
-                
-                if (inputClave.type === 'password') {
-                    inputClave.type = 'text';
-                    iconoOjo.innerHTML = `
-                        <path d="M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7.028 7.028 0 0 0-2.79.588l.77.771A5.944 5.944 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.134 13.134 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755-.165.165-.337.328-.517.486l-.708-.709z"/>
-                        <path d="M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829l.822.822zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829z"/>
-                        <path d="M3.35 5.47c-.18.16-.353.322-.518.487A13.134 13.134 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7.029 7.029 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12-.708.708z"/>
-                    `;
-                } else {
-                    inputClave.type = 'password';
-                    iconoOjo.innerHTML = `
-                        <path d="M16 8s-3-5.5-8-5.5S0 8 0 8s3 5.5 8 5.5S16 8 16 8zM1.173 8a13.133 13.133 0 0 1 1.66-2.043C4.12 4.668 5.88 3.5 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13.133 13.133 0 0 1 14.828 8c-.058.087-.122.183-.195.288-.335.48-.83 1.12-1.465 1.755C11.879 11.332 10.119 12.5 8 12.5c-2.12 0-3.879-1.168-5.168-2.457A13.134 13.134 0 0 1 1.172 8z"/>
-                        <path d="M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM4.5 8a3.5 3.5 0 1 1 7 0 3.5 3.5 0 0 1-7 0z"/>
-                    `;
-                }
-            });
-        }
-    });*/
-
-
-
-    // Toggle visibilidad de contraseña en el login
-    const btnVerClave = document.getElementById('btnVerClave');
-    if (btnVerClave) {
-        btnVerClave.addEventListener('click', (e) => {
-            e.preventDefault();
-            const inputClave = document.getElementById('loginClave');
-            const iconoOjo = document.getElementById('iconoOjo');
-            if (!inputClave || !iconoOjo) return;
-
-            const esPassword = inputClave.type === 'password';
-            inputClave.type = esPassword ? 'text' : 'password';
-            iconoOjo.classList.toggle('bi-eye', !esPassword);
-            iconoOjo.classList.toggle('bi-eye-slash', esPassword);
-        });
-    }
-
-    // inicio y cierre de sesion
-    document.getElementById('loginForm').addEventListener('submit', iniciarSesion); // (O Auth.iniciarSesion si la moviste)
-    document.getElementById('btnCerrarSesion').addEventListener('click', Auth.cerrarSesion);
+    // Cierre de sesión (redirige al login en index.html)
+    document.getElementById('btnCerrarSesion')?.addEventListener('click', () => Auth.cerrarSesion(true));
 
     // Buscador y Filtros
     document.getElementById('searchInput').addEventListener('input', orquestarFiltros);
@@ -768,10 +747,9 @@ const obtenerFormatoElegido = () => {
 
     // 1. Clic en el Ojito del Dashboard
     document.getElementById('btnVerListaSalud').addEventListener('click', () => {
-
-        // A. Filtramos la lista global (asumimos enfermedad distinta de vacío)
-        // Agregamos trim() para ignorar celdas que solo tengan espacios
-        const alumnosConSalud = aspirantesGlobales.filter(a => a.enfermedad && a.enfermedad.trim() !== "");
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        const alumnosEnComision = UI.filtrarAspirantesPorComisionReporte(aspirantesGlobales, comisionReporte);
+        const alumnosConSalud = alumnosEnComision.filter(UI.tieneAfeccionSaludValida);
 
         // B. Mandamos a dibujar al UI
         UI.renderModalSalud(alumnosConSalud);
@@ -906,91 +884,6 @@ const obtenerFormatoElegido = () => {
 
 
 });
-
-
-
-async function iniciarSesion(e) {
-    e.preventDefault();
-
-    const email = document.getElementById('loginEmail').value;
-    const clave = document.getElementById('loginClave').value;
-
-    // 1. Mostrar spinner (Delega a UI)
-    UI.setEstadoCargaLogin(true);
-
-    try {
-        // 2. Hacer petición (Delega a API)
-        let data = await Api.peticionLogin(email, clave);
-
-        if (data.exito) {
-            // Obtenemos los arrays crudos del servidor
-            const aspirantesCrudos = data.datos || [];
-            const notasCrudas = data.notas_crudas || [];
-
-            // Delegamos el procesamiento pesado a nuestra función privada
-            const aspirantesProcesados = cruzarDatosAspirantesNotas(aspirantesCrudos, notasCrudas);
-
-            data.datos = aspirantesProcesados;
-
-            // 3. Guardar sesión (Delega a Auth)
-            Auth.guardarSesion(data);
-
-            // 4. Llenar tus variables globales locales del main
-            usuarioActual = data.perfil;
-            aspirantesGlobales = data.datos;
-            eventosGlobales = data.calendario;
-            permisosDocentes = data.permisos_docente;    //permisos_materias viene del backend. en el frontend se traduce a permisosDocentes
-
-            // 5. Configurar Interfaz (Delega a UI)
-            UI.configurarInterfazPorRol(usuarioActual);
-            UI.inicializarFiltroComisiones(aspirantesGlobales, 'filterComision');
-            UI.inicializarFiltroComisiones(aspirantesGlobales, 'filterComisionTrayectoria');
-
-            if (usuarioActual.rol === 'ADMI' || usuarioActual.rol === 'COOR') {
-                UI.renderizarDashboardGeneral(aspirantesGlobales);
-            }
-
-
-            // 6. Disparar dibujados
-            orquestarFiltros();
-            UI.inicializarModuloNotas(aspirantesGlobales, permisosDocentes);
-            UI.renderizarTrayectoriaGlobal();
-
-
-            // 7. Forzamos el dibujado inicial directo (Sin depender de eventos fantasma)
-            const selectSemana = document.getElementById('filtro-semana-cronograma');
-            if (selectSemana) {
-                selectSemana.value = "3"; // Tu semana por defecto
-
-                UI.renderizarTablaCronograma(eventosGlobales || [], selectSemana.value);
-            }
-            UI.inicializarCalendario(eventosGlobales || []);
-
-
-        } else {
-            Swal.fire({
-                icon: 'error',
-                title: 'Credenciales Incorrectas',
-                text: data.mensaje || 'El correo o la contraseña ingresados son incorrectos.',
-                confirmButtonColor: '#073a86',
-                confirmButtonText: 'Entendido'
-            });
-        }
-    } catch (error) {
-        console.error(error);
-        Swal.fire({
-            icon: 'error',
-            title: 'Error de Conexión',
-            text: 'Ocurrió un error al intentar conectar con el servidor.',
-            confirmButtonColor: '#073a86',
-            confirmButtonText: 'Reintentar'
-        });
-    } finally {
-        // 7. Restaurar botón (Delega a UI)
-
-        UI.setEstadoCargaLogin(false);
-    }
-}
 
 // =========================================================
 // 🛡️ MÓDULO DE VALIDACIÓN DE NOTAS Y PERMISOS
@@ -1146,146 +1039,90 @@ function aplicarMutacionLocal(payload) {
 
 
 // =========================================================
-// FUNCIONES AUXILIARES PRIVADAS 
+// 🚀 INICIALIZACIÓN DE HOME (Protegida por sesión + Skeleton)
 // =========================================================
-function cruzarDatosAspirantesNotas(aspirantes, notasCrudas) {
-    if (!aspirantes || aspirantes.length === 0) return [];
-
-    // Si el backend ya ensambló las notas o no vienen notas crudas sueltas, preservamos los aspirantes intactos
-    if (!notasCrudas || !Array.isArray(notasCrudas) || notasCrudas.length <= 1) {
-        return aspirantes;
-    }
-
-    // 1. Armamos un diccionario (Hash Map) ultra rápido con las notas
-    const mapaNotas = {};
-
-    // Empezamos de 1 para saltar los encabezados de la hoja
-    for (let i = 1; i < notasCrudas.length; i++) {
-        let id = String(notasCrudas[i][0]).trim();
-        if (!id) continue;
-
-        let materia = String(notasCrudas[i][1] || "").toLowerCase().trim();
-        let instancia = String(notasCrudas[i][2] || "").trim();
-        let nota = parseFloat(notasCrudas[i][3]);
-
-        if (!mapaNotas[id]) {
-            mapaNotas[id] = {};
-        }
-
-        let sufijo = instancia === 'bloque_1er_ev' ? '1er_ev' : 'final';
-        mapaNotas[id][`nota_${sufijo}_${materia}`] = nota;
-        mapaNotas[id][`estado_${materia}`] = 'Presente';
-    }
-
-    // 2. Inyectamos las notas en los aspirantes
-    aspirantes.forEach(asp => {
-        let idInscripcion = asp.id_inscripcion !== undefined ? String(asp.id_inscripcion).trim() : "";
-        asp.datos_examen = mapaNotas[idInscripcion] || {};
-    });
-
-    return aspirantes;
-}
 async function inicializarApp() {
-    const sesionGuardada = localStorage.getItem('sesionInstitutoTecnico');
-    if (!sesionGuardada) {
-        mandarALogin();
+    const sesion = Auth.verificarSesionPrevia();
+    if (!sesion.activa) {
+        const aviso = sesion.motivo === 'expirada'
+            ? 'Tu sesión expiró por inactividad. Ingresá nuevamente.'
+            : null;
+        mandarALogin(aviso);
         return;
     }
 
-    let sesionCruda = JSON.parse(sesionGuardada);
-    
-    // 🛡️ ESCUDO: Aseguramos que existan las claves vitales
-    usuarioActual = sesionCruda.usuarioActual || sesionCruda.usuario;
-    const tokenSeguro = sesionCruda.token;
+    usuarioActual = sesion.usuario;
+    aspirantesGlobales = sesion.aspirantes || [];
+    eventosGlobales = sesion.eventosGlobales || [];
+    permisosDocentes = sesion.permisos_docente || [];
 
-    if (!usuarioActual || !usuarioActual.email || !tokenSeguro) {
-        console.warn("Falta token o usuario. Forzando relogin.");
-        mandarALogin();
-        return;
-    }
-
-    // Dibujado Rápido Local
-    aspirantesGlobales = sesionCruda.aspirantesGlobales || sesionCruda.aspirantes || [];
-    eventosGlobales = sesionCruda.eventosGlobales || [];
-    permisosDocentes = sesionCruda.permisos_docente || sesionCruda.permisos_materias || [];
-    
     UI.configurarInterfazPorRol(usuarioActual);
-            arrancarInterfazBase();
+    // Mostramos el Skeleton Shimmer en Listado de Aspirantes mientras descargan los datos frescos
+    UI.mostrarSkeletonAspirantes(isExpandedView, 8);
 
-    Swal.fire({
-        title: 'Actualizando datos...',
-        toast: true,
-        position: 'top-end',
-        showConfirmButton: false,
-        didOpen: () => { Swal.showLoading(); }
-    });
+    if (typeof Swal !== 'undefined') {
+        Swal.fire({
+            title: 'Actualizando datos...',
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+    }
 
     try {
-        // 🚀 PETICIÓN AL SERVIDOR
-        const respuesta = await Api.obtenerDatosFrescos(usuarioActual.email, tokenSeguro);
+        const respuesta = await Api.obtenerDatosFrescos(usuarioActual.email, sesion.token);
 
         if (respuesta.exito) {
-            // Actualizamos variables RAM
             aspirantesGlobales = respuesta.datos || [];
             permisosDocentes = respuesta.permisos_docente || [];
             eventosGlobales = respuesta.calendario || [];
 
-            // Guardado Seguro
-            let sesionParaGuardar = JSON.parse(localStorage.getItem('sesionInstitutoTecnico'));
-            sesionParaGuardar.aspirantesGlobales = aspirantesGlobales;
-            sesionParaGuardar.permisos_docente = permisosDocentes;
-            sesionParaGuardar.eventosGlobales = eventosGlobales;
-            
-            localStorage.setItem('sesionInstitutoTecnico', JSON.stringify(sesionParaGuardar));
+            const rawSesion = localStorage.getItem('sesionInstitutoTecnico');
+            if (rawSesion) {
+                const sesionParaGuardar = JSON.parse(rawSesion);
+                sesionParaGuardar.aspirantesGlobales = aspirantesGlobales;
+                sesionParaGuardar.permisos_docente = permisosDocentes;
+                sesionParaGuardar.eventosGlobales = eventosGlobales;
+                localStorage.setItem('sesionInstitutoTecnico', JSON.stringify(sesionParaGuardar));
+            }
 
             arrancarInterfazBase();
-            Swal.close(); // Todo salió perfecto, cerramos el cartel
+            if (typeof Swal !== 'undefined') Swal.close();
         } else {
-            // 🚨 EL SERVIDOR DEVOLVIÓ UN ERROR
-            // Si es error de red (Failed to fetch), lo mandamos al Catch para modo offline
             if (respuesta.mensaje && respuesta.mensaje.toLowerCase().includes('fetch')) {
-                throw new Error("Error de red");
+                throw new Error('Error de red');
             } else {
-                // Si Apps Script crasheó, mandamos al usuario al login MOSTRANDO el error
                 mandarALogin(`El servidor rechazó la conexión: ${respuesta.mensaje}`);
             }
         }
-
     } catch (error) {
-        console.warn("Iniciando Modo Offline:", error);
-        Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Modo Offline.', showConfirmButton: false, timer: 3000 });
+        console.warn('Iniciando Modo Offline:', error);
+        arrancarInterfazBase();
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({ toast: true, position: 'top-end', icon: 'info', title: 'Modo Offline.', showConfirmButton: false, timer: 3000 });
+        }
     }
 }
 
-
-// Función auxiliar para no repetir código
 function mandarALogin(mensajeError = null) {
-    Swal.close(); // 🛑 ESTO MATA EL BUCLE INFINITO DEL CARTEL
-
-    sessionStorage.clear();
-    // (Opcional: podés limpiar el localStorage acá si querés que borre la sesión corrupta)
-    // localStorage.removeItem('sesionInstitutoTecnico'); 
-
-    document.getElementById('login-container').classList.remove('d-none');
-    document.getElementById('app-container').classList.add('d-none');
-
-    // Si le pasamos un error, lo muestra en un cartel rojo para que sepamos qué pasó
+    if (typeof Swal !== 'undefined') Swal.close();
     if (mensajeError) {
-        Swal.fire('Error de carga', mensajeError, 'warning');
+        Auth.guardarMensajeLogin(mensajeError);
     }
+    Auth.cerrarSesion(true);
 }
+
 // =========================================================
 // 🎨 MOTOR DE RENDERIZADO UNIFICADO
 // =========================================================
 function arrancarInterfazBase() {
     if (!usuarioActual) return;
 
-    // 1. Manejo de Contenedores Principales
-    document.getElementById('login-container').classList.add('d-none');
-    document.getElementById('app-container').classList.remove('d-none');
-
     if (usuarioActual.rol === 'ADMI' || usuarioActual.rol === 'COOR') {
-        UI.renderizarDashboardGeneral(aspirantesGlobales);
+        UI.inicializarFiltroComisiones(aspirantesGlobales, 'filterComisionDashboard');
+        const comisionReporte = document.getElementById('filterComisionDashboard')?.value || '';
+        UI.renderizarDashboardGeneral(aspirantesGlobales, comisionReporte);
     }
 
     UI.inicializarFiltroComisiones(aspirantesGlobales, 'filterComision');
@@ -1298,10 +1135,8 @@ function arrancarInterfazBase() {
     UI.renderizarTablaCronograma(eventosGlobales || []);
     UI.inicializarCalendario(eventosGlobales || []);
 
-    // 🚀 2. FORZAMOS A MOSTRAR LA PRIMERA PESTAÑA (Para que no quede en blanco al hacer F5)
-    // Cambiá '#tab-cronograma-btn' por el ID real del botón de tu primera pestaña
     const primerTabBoton = document.querySelector('.nav-link.active') || document.querySelector('.nav-link');
     if (primerTabBoton) {
-        primerTabBoton.click(); // Hace un clic virtual para activar el display correcto
+        primerTabBoton.click();
     }
 }

@@ -230,6 +230,57 @@ export function proyectarAlumnosPorEtapa(alumnosBase, datosCursillo = [], etapa 
     });
 }
 
+function esTroquelAusenteFiltro(idTroquel) {
+    const t = String(idTroquel ?? '').trim().toLowerCase().replace(/\.$/, '');
+    return t === 'aus' || t === 'ausente' || t === 'a' || t === 'sin troquel';
+}
+
+function obtenerNivelCriterioMerito(alumno) {
+    const ex = alumno?.datos_examen || {};
+    const materias = ['matematica', 'lengua', 'dibujo'];
+    let tieneAusente = false;
+    let tieneDesaprobado = false;
+
+    for (const mat of materias) {
+        const presente = !esTroquelAusenteFiltro(ex[`id_${mat}`]) && ex[`estado_${mat}`] === 'Presente';
+        if (!presente) {
+            tieneAusente = true;
+            continue;
+        }
+        const val = parseFloat(String(ex[`nota_final_${mat}`] ?? '').replace(',', '.'));
+        const nota = Number.isFinite(val) ? val : 0;
+        if (nota < 4) {
+            tieneDesaprobado = true;
+        }
+    }
+
+    if (tieneAusente) return 2;
+    if (tieneDesaprobado) return 1;
+    return 0;
+}
+
+/**
+ * Asigna a cada aspirante su posición fija según el criterio de Orden de Mérito
+ * (aprobados en las 3 áreas arriba, luego desaprobados, luego ausentes) antes de filtrar.
+ */
+export function asignarPosicionesCriterioMerito(alumnosConMerito = []) {
+    if (!Array.isArray(alumnosConMerito) || alumnosConMerito.length === 0) return [];
+
+    const ordenMeritoReal = [...alumnosConMerito].sort((a, b) => {
+        const diffNivel = obtenerNivelCriterioMerito(a) - obtenerNivelCriterioMerito(b);
+        if (diffNivel !== 0) return diffNivel;
+        const diffProm = (b.promedioGeneral || 0) - (a.promedioGeneral || 0);
+        if (diffProm !== 0) return diffProm;
+        return (a.ordenMerito || 999999) - (b.ordenMerito || 999999);
+    });
+
+    ordenMeritoReal.forEach((al, idx) => {
+        al.posicionCriterioMerito = idx + 1;
+    });
+
+    return alumnosConMerito;
+}
+
 export function obtenerAlumnosFiltradosPorMerito(alumnosBase, datosCursillo = null) {
     if (!alumnosBase || alumnosBase.length === 0) return [];
 
@@ -259,6 +310,8 @@ export function obtenerAlumnosFiltradosPorMerito(alumnosBase, datosCursillo = nu
             ? alumno.ordenMeritoOficial
             : (index + 1)
     }));
+
+    asignarPosicionesCriterioMerito(alumnosConMerito);
 
     // 3. Leemos los filtros activos de la pantalla y normalizamos la búsqueda (sin DNI)
     const textoNombre = quitarAcentos((document.getElementById('buscador-nombre-alumno')?.value || '').toLowerCase().trim());

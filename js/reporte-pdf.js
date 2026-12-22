@@ -6,9 +6,9 @@ import { generarImagenVennDataUrl } from './reporte-graficos.js';
 
 const PAGE_W = 210;
 const PAGE_H = 297;
-const M_LEFT = 14;
-const M_RIGHT = 14;
-const W = PAGE_W - M_LEFT - M_RIGHT; // 182 mm
+const M_LEFT = 8;
+const M_RIGHT = 8;
+const W = PAGE_W - M_LEFT - M_RIGHT; // 194 mm
 const Y_TOP = 24;
 const Y_BOTTOM = 278;
 
@@ -162,7 +162,7 @@ function normalizarEtapasPresentismo(porEtapa) {
     const etiquetasFallback = {
         es: '1° Etapa - Seguimiento',
         ee: '2° Etapa - Ensayo',
-        of: '3° Etapa - Examen Oficial'
+        of: '3° Etapa - Examen de Ingreso'
     };
 
     if (Array.isArray(porEtapa)) {
@@ -217,12 +217,26 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
 
     onProgress(5, 'Preparando gráficos vectoriales y portada...');
 
-    let vennPng = imagenesCache.vennPng || null;
-    if (secciones.resumen !== false && !esImagenDataUrl(vennPng) && datos.resumen?.venn?.general) {
-        try {
-            vennPng = await generarImagenVennDataUrl(datos.resumen.venn.general);
-        } catch (err) {
-            console.warn('No se pudo renderizar diagrama de Venn para PDF:', err);
+    const vennImgs = {
+        es: imagenesCache.vennEtapas?.es || null,
+        ee: imagenesCache.vennEtapas?.ee || null,
+        of: imagenesCache.vennEtapas?.of || imagenesCache.vennPng || null
+    };
+    if (secciones.resumen !== false) {
+        const vpe = datos.resumen?.vennPorEtapa || {};
+        const fallbacks = {
+            es: vpe.es?.general || null,
+            ee: vpe.ee?.general || null,
+            of: vpe.of?.general || datos.resumen?.venn?.general || null
+        };
+        for (const k of ['es', 'ee', 'of']) {
+            if (!esImagenDataUrl(vennImgs[k]) && fallbacks[k]) {
+                try {
+                    vennImgs[k] = await generarImagenVennDataUrl(fallbacks[k]);
+                } catch (err) {
+                    console.warn(`No se pudo renderizar diagrama de Venn (${k}) para PDF:`, err);
+                }
+            }
         }
     }
 
@@ -291,21 +305,21 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
     const dibujarSubtitulo = (texto, extra = '') => {
         asegurarEspacio(16);
         pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(10.2);
+        pdf.setFontSize(11.2);
         pdf.setTextColor(...C_NAVY_MID);
-        pdf.text(sanitizarTextoPDF(texto), M_LEFT, estadoPDF.y + 4);
+        pdf.text(sanitizarTextoPDF(texto), M_LEFT, estadoPDF.y + 4.2);
 
         if (extra) {
             pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(8.2);
+            pdf.setFontSize(8.6);
             pdf.setTextColor(...C_MUTED);
-            pdf.text(sanitizarTextoPDF(extra), M_LEFT + W, estadoPDF.y + 4, { align: 'right' });
+            pdf.text(sanitizarTextoPDF(extra), M_LEFT + W, estadoPDF.y + 4.2, { align: 'right' });
         }
 
         pdf.setDrawColor(...C_BLUE_LINE);
         pdf.setLineWidth(0.35);
-        pdf.line(M_LEFT, estadoPDF.y + 6, M_LEFT + W, estadoPDF.y + 6);
-        estadoPDF.y += 9.5;
+        pdf.line(M_LEFT, estadoPDF.y + 6.4, M_LEFT + W, estadoPDF.y + 6.4);
+        estadoPDF.y += 10;
     };
 
     const dibujarObservacionPDF = (claveObs, etiqueta = 'Análisis y Observaciones') => {
@@ -465,30 +479,60 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
     };
 
     const dibujarFilaTresImagenes = (items, opts = {}) => {
-        const { maxHeightMm = 52 } = opts;
-        const validos = (items || []).filter((it) => esImagenDataUrl(it.dataUrl));
+        const { maxHeightMm = 54, weights = null } = opts;
+        const lista = (items || []).slice(0, 3);
+        const validos = lista.filter((it) => esImagenDataUrl(it.dataUrl));
         if (validos.length === 0) return;
 
         const gap = 3;
-        const colW = (W - gap * 2) / 3;
-        const primero = validos[0];
-        const ratio = primero.altoPx / primero.anchoPx;
-        const colH = Math.min(maxHeightMm, (colW - 2) * ratio);
-        const totalH = colH + 11;
+        const count = lista.length;
+        const totalAvailW = W - gap * Math.max(0, count - 1);
 
-        asegurarEspacio(totalH);
+        let pesosNorm;
+        if (Array.isArray(weights) && weights.length === count) {
+            const sumaP = weights.reduce((acc, v) => acc + (Number(v) > 0 ? Number(v) : 0), 0) || count;
+            pesosNorm = weights.map((v) => (Number(v) > 0 ? Number(v) : 1) / sumaP);
+        } else {
+            pesosNorm = lista.map(() => 1 / count);
+        }
 
-        items.slice(0, 3).forEach((it, idx) => {
-            const x = M_LEFT + idx * (colW + gap);
+        const colWidths = pesosNorm.map((p) => totalAvailW * p);
+
+        let colH = 0;
+        lista.forEach((it, idx) => {
+            if (!esImagenDataUrl(it.dataUrl)) return;
+            const cw = colWidths[idx];
+            const ratio = (it.altoPx || 340) / (it.anchoPx || 480);
+            const hCand = Math.min(maxHeightMm, (cw - 2) * ratio);
+            if (hCand > colH) colH = hCand;
+        });
+        if (colH <= 0) colH = Math.min(maxHeightMm, 45);
+
+        const headerH = 8.2;
+        const boxH = colH + headerH + 2.5;
+        asegurarEspacio(boxH + 3);
+
+        let cursorX = M_LEFT;
+        lista.forEach((it, idx) => {
+            const colW = colWidths[idx];
+            const x = cursorX;
+            cursorX += colW + gap;
+
             pdf.setFillColor(...C_BG_LIGHT);
             pdf.setDrawColor(...C_BORDER);
             pdf.setLineWidth(0.25);
-            pdf.roundedRect(x, estadoPDF.y, colW, colH + 8.5, 1.2, 1.2, 'FD');
+            pdf.roundedRect(x, estadoPDF.y, colW, boxH, 1.2, 1.2, 'FD');
 
+            const titLimpio = sanitizarTextoPDF(it.titulo || '');
             pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(7.6);
+            let titSize = 9.5;
+            pdf.setFontSize(titSize);
+            while (titSize > 7.5 && pdf.getTextWidth(titLimpio) > colW - 3) {
+                titSize -= 0.4;
+                pdf.setFontSize(titSize);
+            }
             pdf.setTextColor(...C_NAVY);
-            pdf.text(sanitizarTextoPDF(it.titulo || ''), x + colW / 2, estadoPDF.y + 4.5, { align: 'center' });
+            pdf.text(titLimpio, x + colW / 2, estadoPDF.y + 5.6, { align: 'center' });
 
             if (esImagenDataUrl(it.dataUrl)) {
                 let wDraw = colW - 2;
@@ -498,19 +542,27 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
                     wDraw = (hDraw * it.anchoPx) / it.altoPx;
                 }
                 const xDraw = x + (colW - wDraw) / 2;
-                pdf.addImage(it.dataUrl, 'PNG', xDraw, estadoPDF.y + 6.5, wDraw, hDraw, undefined, 'FAST');
+                const yDraw = estadoPDF.y + headerH + (colH - hDraw) / 2;
+                pdf.addImage(it.dataUrl, 'PNG', xDraw, yDraw, wDraw, hDraw, undefined, 'FAST');
             }
         });
 
-        estadoPDF.y += totalH + 3;
+        estadoPDF.y += boxH + 3.5;
+    };
+
+    const limpiarCeldaAutoTable = (c) => {
+        if (c !== null && typeof c === 'object' && !Array.isArray(c)) {
+            return { ...c, content: sanitizarTextoPDF(c.content ?? '') };
+        }
+        return sanitizarTextoPDF(c);
     };
 
     const dibujarTablaAuto = (head, body, extraOpts = {}) => {
         if (!Array.isArray(body) || body.length === 0) return;
         asegurarEspacio(24);
 
-        const cleanHead = head.map((row) => row.map((c) => sanitizarTextoPDF(c)));
-        const cleanBody = body.map((row) => row.map((c) => sanitizarTextoPDF(c)));
+        const cleanHead = head.map((row) => row.map(limpiarCeldaAutoTable));
+        const cleanBody = body.map((row) => row.map(limpiarCeldaAutoTable));
 
         const baseOpts = {
             startY: estadoPDF.y,
@@ -589,7 +641,7 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(8.8);
         pdf.setTextColor(...C_SLATE);
-        pdf.text('Cursillo de Nivelación e Ingreso - Secretaría Académica', PAGE_W / 2, 38, { align: 'center' });
+        pdf.text('Curso de Apoyo Instituto Técnico 2026 - Coordinación', PAGE_W / 2, 38, { align: 'center' });
 
         // Bloque central del título
         pdf.setFont('helvetica', 'bold');
@@ -617,10 +669,11 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
 
         // Tarjeta resumen de cohorte y metadata
         const yMetaBox = 148;
+        const hMetaBox = 60;
         pdf.setFillColor(...C_BLUE_BG);
         pdf.setDrawColor(...C_BLUE_LINE);
         pdf.setLineWidth(0.4);
-        pdf.roundedRect(M_LEFT + 6, yMetaBox, W - 12, 68, 2.5, 2.5, 'FD');
+        pdf.roundedRect(M_LEFT + 6, yMetaBox, W - 12, hMetaBox, 2.5, 2.5, 'FD');
 
         pdf.setFont('helvetica', 'bold');
         pdf.setFontSize(9.5);
@@ -631,8 +684,7 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             ['Cohorte Analizada', meta.etiquetaCorte || 'Padrón Completo'],
             ['Población del Corte', `${fmtInt(meta.cantidadCorte)} de ${fmtInt(meta.totalPadron)} postulantes`],
             ['Comisión Filtrada', meta.comision && String(meta.comision).toLowerCase() !== 'todas' ? meta.comision : 'Todas las Comisiones'],
-            ['Promedio General (Oficial)', fmtNum(datos.resumen?.promedioGeneral, 2)],
-            ['Criterio Top / Procedencia', `Top ${meta.soloAprobados3 !== false ? 'Aprobados en 3 áreas' : 'General por Promedio'}`],
+            ['Promedio General (Examen de Ingreso)', fmtNum(datos.resumen?.promedioGeneral, 2)],
             ['Fecha de Emisión', meta.fechaGeneracion || new Date().toLocaleDateString('es-AR')]
         ];
 
@@ -645,7 +697,38 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
 
             pdf.setFont('helvetica', 'normal');
             pdf.setTextColor(...C_NAVY_DARK);
-            pdf.text(truncarTexto(v, 54), M_LEFT + 72, ry);
+            pdf.text(truncarTexto(v, 54), M_LEFT + 76, ry);
+        });
+
+        // Tarjeta de referencias / nomenclatura de etapas (ES, EE, EI)
+        const yRefBox = yMetaBox + hMetaBox + 8; // 216 mm
+        const hRefBox = 39;
+        pdf.setFillColor(...C_BG_LIGHT);
+        pdf.setDrawColor(...C_BORDER);
+        pdf.setLineWidth(0.35);
+        pdf.roundedRect(M_LEFT + 6, yRefBox, W - 12, hRefBox, 2.5, 2.5, 'FD');
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9.2);
+        pdf.setTextColor(...C_NAVY);
+        pdf.text('REFERENCIAS Y NOMENCLATURA DE ETAPAS', PAGE_W / 2, yRefBox + 9, { align: 'center' });
+
+        const referenciasEtapas = [
+            ['ES (1° Etapa)', 'Evaluación de Seguimiento (instancia diagnóstica del cursillo)'],
+            ['EE (2° Etapa)', 'Ensayo de Examen (simulacro integrador del cursillo)'],
+            ['EI (3° Etapa)', 'Examen de Ingreso (instancia evaluativa definitiva)']
+        ];
+
+        referenciasEtapas.forEach(([sigla, desc], idx) => {
+            const ry = yRefBox + 18 + idx * 7.2;
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(8.6);
+            pdf.setTextColor(...C_NAVY_DARK);
+            pdf.text(sanitizarTextoPDF(`${sigla}:`), M_LEFT + 14, ry);
+
+            pdf.setFont('helvetica', 'normal');
+            pdf.setTextColor(...C_SLATE);
+            pdf.text(sanitizarTextoPDF(desc), M_LEFT + 44, ry);
         });
 
         // Pie de portada
@@ -682,26 +765,26 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
     }
 
     // =========================================================================
-    // 1. RESUMEN EJECUTIVO Y APROBACIÓN POR ÁREA
+    // 1. RESUMEN DEL EXAMEN DE INGRESO Y APROBACIÓN POR ÁREA
     // =========================================================================
     if (secciones.resumen !== false && datos.resumen) {
-        onProgress(15, 'Maquetando Resumen Ejecutivo e Intersección por Área...');
+        onProgress(15, 'Maquetando Resumen del Examen de Ingreso e Intersección por Área...');
         const r = datos.resumen;
         iniciarSeccion(
-            'Resumen Ejecutivo y Aprobación por Área',
+            'Resumen del Examen de Ingreso y Aprobación por Área',
             `Cohorte: ${meta.etiquetaCorte || ''} (${fmtInt(meta.cantidadCorte)} postulantes)`
         );
 
         dibujarTarjetasKPI([
             { label: 'Inscriptos Base', value: fmtInt(r.inscriptos), sub: 'En cohorte' },
-            { label: 'Evaluados (OF)', value: fmtInt(r.rindieron), sub: 'Rindieron al menos 1' },
-            { label: 'Ausentes Totales', value: fmtInt(r.ausentesTotales), sub: 'Sin nota oficial', color: C_RED },
+            { label: 'Evaluados (EI)', value: fmtInt(r.rindieron), sub: 'Rindieron al menos 1' },
+            { label: 'Ausentes Totales', value: fmtInt(r.ausentesTotales), sub: 'Sin nota de ingreso', color: C_RED },
             { label: 'Promedio Gral.', value: fmtNum(r.promedioGeneral, 2), sub: `Máx: ${fmtNum(r.maxGeneral, 2)}`, color: C_GREEN }
         ]);
 
         const areas = ['matematica', 'lengua', 'dibujo'].map((k) => r.porArea?.[k]).filter(Boolean);
         dibujarTablaAuto(
-            [['Área Curricular', 'Presentes', 'Ausentes', 'Promedio', 'Máxima', 'Aprob. (>=6)', 'Desaprob.', '% Aprob.']],
+            [['Área Curricular', 'Presentes', 'Ausentes', 'Promedio', 'Máxima', 'Aprob. (>=4)', 'Desaprob.', '% Aprob.']],
             areas.map((a) => [
                 a.nombre,
                 fmtInt(a.presentes),
@@ -726,72 +809,99 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             }
         );
 
-        if (esImagenDataUrl(vennPng)) {
-            dibujarSubtitulo('Intersección de Aprobados por Área (Examen Oficial)');
-            dibujarImagenCentrada(vennPng, 920, 710, {
-                maxWidthMm: 148,
-                maxHeightMm: 100,
-                caption: 'Diagrama de Venn: Distribución conjunta de aprobación (>= 6,00) entre Matemática, Lengua y Dibujo.'
-            });
-        }
-
-        const vg = r.venn?.general || {};
-        const vv = r.venn?.varones || {};
-        const vm = r.venn?.mujeres || {};
-        const filasVenn = [
-            ['Aprobó las 3 Áreas (Ingreso Pleno)', vg.lasTres, vv.lasTres, vm.lasTres],
-            ['Matemática y Lengua', vg.lenguaYMatematica, vv.lenguaYMatematica, vm.lenguaYMatematica],
-            ['Matemática y Dibujo', vg.matematicaYDibujo, vv.matematicaYDibujo, vm.matematicaYDibujo],
-            ['Lengua y Dibujo', vg.lenguaYDibujo, vv.lenguaYDibujo, vm.lenguaYDibujo],
-            ['Solo Matemática', vg.soloMatematica, vv.soloMatematica, vm.soloMatematica],
-            ['Solo Lengua', vg.soloLengua, vv.soloLengua, vm.soloLengua],
-            ['Solo Dibujo', vg.soloDibujo, vv.soloDibujo, vm.soloDibujo],
-            ['Ninguna Área Aprobada', vg.ninguna, vv.ninguna, vm.ninguna]
+        const vpe = r.vennPorEtapa || { es: r.venn, ee: r.venn, of: r.venn };
+        const etapasVennPDF = [
+            {
+                key: 'es',
+                titulo: 'Intersección de Aprobados por Área — 1° Evaluación de Seguimiento (ES)',
+                labelTres: 'Aprobó las 3 Áreas'
+            },
+            {
+                key: 'ee',
+                titulo: 'Intersección de Aprobados por Área — 2° Ensayo de Examen (EE)',
+                labelTres: 'Aprobó las 3 Áreas'
+            },
+            {
+                key: 'of',
+                titulo: 'Intersección de Aprobados por Área — 3° Examen de Ingreso (EI)',
+                labelTres: 'Aprobó las 3 Áreas (Ingreso Pleno)'
+            }
         ];
 
-        dibujarTablaAuto(
-            [['Combinación de Áreas', 'Total Cohorte', 'Varones', 'Mujeres']],
-            filasVenn.map(([lbl, tg, tv, tm]) => [lbl, fmtInt(tg), fmtInt(tv), fmtInt(tm)]),
-            {
-                columnStyles: {
-                    0: { fontStyle: 'bold', halign: 'left' },
-                    1: { halign: 'center', fontStyle: 'bold' },
-                    2: { halign: 'center' },
-                    3: { halign: 'center' }
-                }
+        etapasVennPDF.forEach((et) => {
+            const vEtapa = vpe[et.key] || {};
+            const vg = vEtapa.general || {};
+            const vv = vEtapa.varones || {};
+            const vm = vEtapa.mujeres || {};
+            const filasVenn = [
+                [et.labelTres, vg.lasTres, vv.lasTres, vm.lasTres],
+                ['Matemática y Lengua', vg.lenguaYMatematica, vv.lenguaYMatematica, vm.lenguaYMatematica],
+                ['Matemática y Dibujo', vg.matematicaYDibujo, vv.matematicaYDibujo, vm.matematicaYDibujo],
+                ['Lengua y Dibujo', vg.lenguaYDibujo, vv.lenguaYDibujo, vm.lenguaYDibujo],
+                ['Solo Matemática', vg.soloMatematica, vv.soloMatematica, vm.soloMatematica],
+                ['Solo Lengua', vg.soloLengua, vv.soloLengua, vm.soloLengua],
+                ['Solo Dibujo', vg.soloDibujo, vv.soloDibujo, vm.soloDibujo],
+                ['Ninguna Área Aprobada', vg.ninguna, vv.ninguna, vm.ninguna]
+            ];
+            const imgVenn = vennImgs[et.key];
+
+            if (esImagenDataUrl(imgVenn)) {
+                asegurarEspacio(76);
+                dibujarSubtitulo(et.titulo, 'Aprobación >= 4,00 por área');
+
+                const yBloque = estadoPDF.y;
+                const wBox = 78;
+                const hBox = 60.2;
+
+                pdf.setFillColor(...C_WHITE);
+                pdf.setDrawColor(...C_BORDER);
+                pdf.setLineWidth(0.25);
+                pdf.roundedRect(M_LEFT, yBloque, wBox, hBox, 1.2, 1.2, 'FD');
+                pdf.addImage(imgVenn, 'PNG', M_LEFT + 1, yBloque + 1, wBox - 2, hBox - 2, undefined, 'FAST');
+
+                dibujarTablaAuto(
+                    [['Combinación de Áreas', 'Total Cohorte', 'Varones', 'Mujeres']],
+                    filasVenn.map(([lbl, tg, tv, tm]) => [lbl, fmtInt(tg), fmtInt(tv), fmtInt(tm)]),
+                    {
+                        startY: yBloque,
+                        margin: { left: M_LEFT + 82, right: M_RIGHT, top: Y_TOP, bottom: 20 },
+                        headStyles: { fontSize: 7.2, cellPadding: 1.5 },
+                        bodyStyles: { fontSize: 7.2, cellPadding: 1.5 },
+                        columnStyles: {
+                            0: { fontStyle: 'bold', halign: 'left' },
+                            1: { halign: 'center', fontStyle: 'bold', cellWidth: 18 },
+                            2: { halign: 'center', cellWidth: 15 },
+                            3: { halign: 'center', cellWidth: 15 }
+                        }
+                    }
+                );
+
+                estadoPDF.y = Math.max(yBloque + hBox, estadoPDF.y) + 4;
+            } else {
+                dibujarSubtitulo(et.titulo, 'Aprobación >= 4,00 por área');
+                dibujarTablaAuto(
+                    [['Combinación de Áreas', 'Total Cohorte', 'Varones', 'Mujeres']],
+                    filasVenn.map(([lbl, tg, tv, tm]) => [lbl, fmtInt(tg), fmtInt(tv), fmtInt(tm)]),
+                    {
+                        columnStyles: {
+                            0: { fontStyle: 'bold', halign: 'left' },
+                            1: { halign: 'center', fontStyle: 'bold' },
+                            2: { halign: 'center' },
+                            3: { halign: 'center' }
+                        }
+                    }
+                );
             }
-        );
+        });
 
-        dibujarObservacionPDF('obs_resumen', 'Observación — Resumen Ejecutivo');
+        dibujarObservacionPDF('obs_resumen', 'Observación — Resumen del Examen de Ingreso');
     }
 
     // =========================================================================
-    // 2. DESEMPEÑO POR EJES TEMÁTICOS (RADARES DE EXAMEN OFICIAL)
-    // =========================================================================
-    if (secciones.radares !== false) {
-        onProgress(24, 'Agregando Radares por Ejes Temáticos...');
-        iniciarSeccion(
-            'Desempeño por Ejes Temáticos — Exámenes Oficiales',
-            'Comparativa porcentual de logros alcanzados por eje evaluado en la 3° Etapa (OF)'
-        );
-
-        dibujarFilaTresImagenes(
-            [
-                { titulo: 'Matemática (Examen Oficial)', dataUrl: imagenesCache.radares?.matematica, anchoPx: 520, altoPx: 410 },
-                { titulo: 'Lengua (Examen Oficial)', dataUrl: imagenesCache.radares?.lengua, anchoPx: 520, altoPx: 410 },
-                { titulo: 'Dibujo Técnico (Examen Oficial)', dataUrl: imagenesCache.radares?.dibujo, anchoPx: 520, altoPx: 410 }
-            ],
-            { maxHeightMm: 62 }
-        );
-
-        dibujarObservacionPDF('obs_radares', 'Observación — Radares Temáticos');
-    }
-
-    // =========================================================================
-    // 3. DISTRIBUCIÓN Y CALIFICACIONES (1° ETAPA | 2° ETAPA | EXAMEN OFICIAL)
+    // 2. DISTRIBUCIÓN Y CALIFICACIONES (1° ETAPA | 2° ETAPA | EXAMEN OFICIAL)
     // =========================================================================
     if (secciones.distribucion !== false && datos.distribuciones3Etapas) {
-        onProgress(34, 'Renderizando Distribución de Notas por 3 Etapas...');
+        onProgress(24, 'Renderizando Distribución de Notas por 3 Etapas...');
         iniciarSeccion(
             'Distribución y Calificaciones por Etapa (1° vs 2° vs 3°)',
             'Evolución de la distribución de notas entre Seguimiento, Ensayo y Examen de Ingreso'
@@ -806,15 +916,15 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         ordenAreas.forEach((ar) => {
             const distCache = imagenesCache.distribuciones?.[ar.key] || {};
             const distData = datos.distribuciones3Etapas[ar.key];
-            dibujarSubtitulo(`Área: ${distData?.nombre || ar.nombre}`, '1° Etapa | 2° Etapa | Examen Oficial');
+            dibujarSubtitulo(`Área: ${distData?.nombre || ar.nombre}`, '1° Etapa | 2° Etapa | Examen de Ingreso');
 
             dibujarFilaTresImagenes(
                 [
-                    { titulo: '1° Etapa (Seguimiento)', dataUrl: distCache.es, anchoPx: 460, altoPx: 310 },
-                    { titulo: '2° Etapa (Ensayo)', dataUrl: distCache.ee, anchoPx: 460, altoPx: 310 },
-                    { titulo: '3° Etapa (Examen Oficial)', dataUrl: distCache.of, anchoPx: 460, altoPx: 310 }
+                    { titulo: '1° Etapa (Seguimiento)', dataUrl: distCache.es, anchoPx: 480, altoPx: 340 },
+                    { titulo: '2° Etapa (Ensayo)', dataUrl: distCache.ee, anchoPx: 480, altoPx: 340 },
+                    { titulo: '3° Etapa (Examen de Ingreso)', dataUrl: distCache.of, anchoPx: 480, altoPx: 340 }
                 ],
-                { maxHeightMm: 50 }
+                { maxHeightMm: 54 }
             );
 
             if (distData && Array.isArray(distData.etiquetas) && distData.etiquetas.length > 0) {
@@ -823,7 +933,7 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
                     [
                         ['1° Etapa (ES)', ...(distData.seguimiento || []).map((v) => fmtInt(v))],
                         ['2° Etapa (EE)', ...(distData.ensayo || []).map((v) => fmtInt(v))],
-                        ['3° Etapa (OF)', ...(distData.oficial || []).map((v) => fmtInt(v))]
+                        ['3° Etapa (EI)', ...(distData.oficial || []).map((v) => fmtInt(v))]
                     ],
                     {
                         headStyles: { fontSize: 7 },
@@ -838,12 +948,42 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
     }
 
     // =========================================================================
+    // 3. DESEMPEÑO POR EJES TEMÁTICOS (RADARES DE EXAMEN OFICIAL)
+    // =========================================================================
+    if (secciones.radares !== false) {
+        onProgress(34, 'Agregando Radares por Ejes Temáticos...');
+        iniciarSeccion(
+            'Desempeño por Ejes Temáticos — Exámenes de Ingreso',
+            'Comparativa porcentual de logros alcanzados por eje evaluado en la 3° Etapa (EI)'
+        );
+
+        const dibujoEsBarras = (datos.radaresExamen?.dibujo?.etiquetas?.length ?? 0) < 3;
+        dibujarFilaTresImagenes(
+            [
+                { titulo: 'Matemática (Examen de Ingreso)', dataUrl: imagenesCache.radares?.matematica, anchoPx: 540, altoPx: 470 },
+                { titulo: 'Lengua (Examen de Ingreso)', dataUrl: imagenesCache.radares?.lengua, anchoPx: 540, altoPx: 470 },
+                {
+                    titulo: dibujoEsBarras ? 'Dibujo Técnico' : 'Dibujo Técnico (Examen de Ingreso)',
+                    dataUrl: imagenesCache.radares?.dibujo,
+                    anchoPx: dibujoEsBarras ? 270 : 540,
+                    altoPx: 470
+                }
+            ],
+            dibujoEsBarras
+                ? { maxHeightMm: 76, weights: [0.40, 0.40, 0.20] }
+                : { maxHeightMm: 66 }
+        );
+
+        dibujarObservacionPDF('obs_radares', 'Observación — Radares Temáticos');
+    }
+
+    // =========================================================================
     // 4. RANKING DE CONTENIDOS (ORDENADO POR % ÉXITO ALCANZADO)
     // =========================================================================
     if (secciones.ranking !== false && Array.isArray(datos.rankingContenidos)) {
         onProgress(43, 'Generando Ranking Completo de Contenidos...');
         iniciarSeccion(
-            'Ranking de Contenidos Evaluados (Examen Oficial)',
+            'Ranking de Contenidos Evaluados (Examen de Ingreso)',
             'Listado completo ordenado por porcentaje de éxito alcanzado'
         );
 
@@ -892,7 +1032,7 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             dibujarSubtitulo('Evolución Global de Asistencia por Instancia');
             if (etapasNorm.multietapa) {
                 dibujarTablaAuto(
-                    [['Área / Indicador', '1° Et. Pres.', '1° Et. %', '2° Et. Pres.', '2° Et. %', '3° Et. Pres.', '3° Et. %', 'Var. ES->OF']],
+                    [['Área / Indicador', '1° Et. Pres.', '1° Et. %', '2° Et. Pres.', '2° Et. %', '3° Et. Pres.', '3° Et. %', 'Var. ES->EI']],
                     etapasNorm.filas.map((row) => {
                         const d = row.of?.delta;
                         const deltaStr = d === null || d === undefined
@@ -946,31 +1086,34 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         }
 
         if (Array.isArray(pres.porComision) && pres.porComision.length > 0) {
-            dibujarSubtitulo('Presentismo y Retención por Comisión');
+            const fmtPctExact = (val) => {
+                const n = Number(val);
+                return Number.isFinite(n) ? `${n}%` : '-';
+            };
+            dibujarSubtitulo('B. Presentismo y Desgranamiento por Comisión');
             dibujarTablaAuto(
-                [['Comisión', 'Inscr.', 'ES Pres.', '% ES', 'EE Pres.', '% EE', 'OF Pres.', '% OF', '% Aband. OF']],
-                pres.porComision.map((c) => [
-                    c.comision,
-                    fmtInt(c.inscriptos),
-                    fmtInt(c.esPresentes),
-                    fmtPct(c.pctES, 1),
-                    fmtInt(c.eePresentes),
-                    fmtPct(c.pctEE, 1),
-                    fmtInt(c.ofPresentes),
-                    fmtPct(c.pctOF, 1),
-                    fmtPct(c.pctAbandonoOF, 1)
-                ]),
+                [['Comisión', 'Inscriptos', '1° Seg.', '2° Ensayo', '3° Ingreso', 'Abandono al Ingreso']],
+                pres.porComision.map((c) => {
+                    const comLabel = /^com\.?/i.test(String(c.comision || '').trim())
+                        ? String(c.comision).trim()
+                        : `Com. ${c.comision}`;
+                    return [
+                        comLabel,
+                        fmtInt(c.inscriptos),
+                        `${fmtInt(c.esPresentes)} (${fmtPctExact(c.pctES)})`,
+                        `${fmtInt(c.eePresentes)} (${fmtPctExact(c.pctEE)})`,
+                        `${fmtInt(c.ofPresentes)} (${fmtPctExact(c.pctOF)})`,
+                        fmtPctExact(c.pctAbandonoOF)
+                    ];
+                }),
                 {
                     columnStyles: {
-                        0: { fontStyle: 'bold', halign: 'left' },
+                        0: { fontStyle: 'bold', halign: 'center' },
                         1: { halign: 'center' },
                         2: { halign: 'center' },
                         3: { halign: 'center' },
-                        4: { halign: 'center' },
-                        5: { halign: 'center' },
-                        6: { halign: 'center' },
-                        7: { halign: 'center', fontStyle: 'bold' },
-                        8: { halign: 'center' }
+                        4: { halign: 'center', fontStyle: 'bold' },
+                        5: { halign: 'center', fontStyle: 'bold', textColor: C_RED }
                     }
                 }
             );
@@ -1007,9 +1150,9 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
 
             const imgEnun = imagenesCache.enunciados?.[item.id];
             if (esImagenDataUrl(imgEnun)) {
-                dibujarImagenCentrada(imgEnun, 800, 360, {
+                dibujarImagenCentrada(imgEnun, 860, 400, {
                     maxWidthMm: W,
-                    maxHeightMm: 72
+                    maxHeightMm: 80
                 });
             }
 
@@ -1025,7 +1168,7 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         const com = datos.comisiones3Etapas;
         iniciarSeccion(
             'Comparativo por Comisiones — Evolución en 3 Etapas',
-            'Promedios comparados entre 1° Etapa (ES), 2° Etapa (EE) y Examen de Ingreso (OF)'
+            'Promedios comparados entre 1° Etapa (ES), 2° Etapa (EE) y Examen de Ingreso (EI)'
         );
 
         [
@@ -1036,13 +1179,13 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             const imgCom = imagenesCache.comisiones?.[ar.key];
             if (esImagenDataUrl(imgCom)) {
                 dibujarSubtitulo(`Evolución por Comisión — ${ar.nombre}`);
-                dibujarImagenCentrada(imgCom, 840, 360, { maxWidthMm: W, maxHeightMm: 74 });
+                dibujarImagenCentrada(imgCom, 860, 400, { maxWidthMm: W, maxHeightMm: 82 });
             }
             dibujarObservacionPDF(ar.obs, `Observación — Comisiones en ${ar.nombre}`);
         });
 
         if (Array.isArray(com.tablaDetalleOficial) && com.tablaDetalleOficial.length > 0) {
-            dibujarSubtitulo('Detalle de Promedios por Comisión (Examen Oficial - Ordenado por Promedio General)');
+            dibujarSubtitulo('Detalle de Promedios por Comisión (Examen de Ingreso - Ordenado por Promedio General)');
             dibujarTablaAuto(
                 [['Comisión', 'Evaluados', 'Prom. Matemática', 'Prom. Lengua', 'Prom. Dibujo', 'Promedio General']],
                 com.tablaDetalleOficial.map((row) => [
@@ -1066,6 +1209,39 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             );
             dibujarObservacionPDF('obs_comisiones_tabla', 'Observación — Detalle General de Comisiones');
         }
+
+        if (Array.isArray(com.tablaIngresantesTop90) && com.tablaIngresantesTop90.length > 0) {
+            dibujarSubtitulo(
+                'Detalle de Comisiones con Mayor Tasa de Ingresantes (Ordenado por Cantidad)',
+                `Limitado a Top ${fmtInt(com.totalTop90 || 90)} mejores promedios`
+            );
+            dibujarTablaAuto(
+                [['#', 'Comisión', 'Ingresantes', 'Tasa Ingr.', 'Prom. Mat.', 'Prom. Len.', 'Prom. Dib.', 'Prom. Gral.']],
+                com.tablaIngresantesTop90.map((row, idx) => [
+                    idx + 1,
+                    row.comision,
+                    `${fmtInt(row.totalAlumnos)} / ${fmtInt(row.totalComision)}`,
+                    fmtPct(row.tasaIngresantes, 1),
+                    row.totalAlumnos > 0 ? fmtNum(row.promMat, 2) : '-',
+                    row.totalAlumnos > 0 ? fmtNum(row.promLen, 2) : '-',
+                    row.totalAlumnos > 0 ? fmtNum(row.promDib, 2) : '-',
+                    row.totalAlumnos > 0 ? fmtNum(row.promGen, 2) : '-'
+                ]),
+                {
+                    columnStyles: {
+                        0: { halign: 'center', cellWidth: 9 },
+                        1: { fontStyle: 'bold', halign: 'left' },
+                        2: { halign: 'center', fontStyle: 'bold' },
+                        3: { halign: 'center', fontStyle: 'bold' },
+                        4: { halign: 'center' },
+                        5: { halign: 'center' },
+                        6: { halign: 'center' },
+                        7: { halign: 'center', fontStyle: 'bold' }
+                    }
+                }
+            );
+            dibujarObservacionPDF('obs_comisiones_top90', 'Observación — Comisiones con Mayor Tasa de Ingresantes (Top 90)');
+        }
     }
 
     // =========================================================================
@@ -1079,8 +1255,8 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         iniciarSeccion(
             'Desempeño por Docentes — Comparativo de 3 Etapas',
             modoDoc === 'superpuesto'
-                ? 'Radares superpuestos por área (1° vs 2° vs Examen Oficial) y tabla de auditoría'
-                : 'Radares paralelos por etapa (1° | 2° | Examen Oficial) por área y tabla de auditoría'
+                ? 'Radares superpuestos por área (1° vs 2° vs Examen de Ingreso) y tabla de auditoría'
+                : 'Radares paralelos por etapa (1° | 2° | Examen de Ingreso) por área y tabla de auditoría'
         );
 
         [
@@ -1092,18 +1268,18 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             dibujarSubtitulo(`Docentes — ${ar.nombre}`);
 
             if (modoDoc === 'superpuesto') {
-                dibujarImagenCentrada(cacheArea.superpuesto, 680, 460, {
-                    maxWidthMm: 145,
-                    maxHeightMm: 95
+                dibujarImagenCentrada(cacheArea.superpuesto, 720, 520, {
+                    maxWidthMm: 166,
+                    maxHeightMm: 115
                 });
             } else {
                 dibujarFilaTresImagenes(
                     [
-                        { titulo: '1° Etapa (ES)', dataUrl: cacheArea.es, anchoPx: 460, altoPx: 380 },
-                        { titulo: '2° Etapa (EE)', dataUrl: cacheArea.ee, anchoPx: 460, altoPx: 380 },
-                        { titulo: '3° Etapa (OF)', dataUrl: cacheArea.of, anchoPx: 460, altoPx: 380 }
+                        { titulo: '1° Etapa (ES)', dataUrl: cacheArea.es, anchoPx: 480, altoPx: 430 },
+                        { titulo: '2° Etapa (EE)', dataUrl: cacheArea.ee, anchoPx: 480, altoPx: 430 },
+                        { titulo: '3° Etapa (EI)', dataUrl: cacheArea.of, anchoPx: 480, altoPx: 430 }
                     ],
-                    { maxHeightMm: 54 }
+                    { maxHeightMm: 62 }
                 );
             }
 
@@ -1111,9 +1287,9 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         });
 
         if (Array.isArray(docData.tablaAuditoriaOficial) && docData.tablaAuditoriaOficial.length > 0) {
-            dibujarSubtitulo('Tabla Completa de Auditoría Docente (Ordenada por Promedio Oficial)');
+            dibujarSubtitulo('Tabla Completa de Auditoría Docente (Ordenada por Promedio en Examen de Ingreso)');
             dibujarTablaAuto(
-                [['Docente', 'Área', 'Comisiones', 'Alumnos', 'Prom. ES', 'Prom. EE', 'Prom. Oficial']],
+                [['Docente', 'Área', 'Comisiones', 'Alumnos', 'Prom. ES', 'Prom. EE', 'Prom. EI']],
                 docData.tablaAuditoriaOficial.map((d) => [
                     d.docente,
                     d.area,
@@ -1137,6 +1313,41 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             );
             dibujarObservacionPDF('obs_docentes_tabla', 'Observación — Auditoría Docente');
         }
+
+        if (Array.isArray(docData.tablaAuditoriaTop90) && docData.tablaAuditoriaTop90.length > 0) {
+            dibujarSubtitulo(
+                'Tabla de Auditoría Docente con Mayor Tasa de Ingresantes (Ordenada por Cantidad)',
+                `Limitado a Top ${fmtInt(docData.totalTop90 || 90)} mejores promedios`
+            );
+            dibujarTablaAuto(
+                [['#', 'Docente', 'Área', 'Com.', 'Ingresantes', 'Tasa', 'Prom. ES', 'Prom. EE', 'Prom. EI']],
+                docData.tablaAuditoriaTop90.map((d, idx) => [
+                    idx + 1,
+                    d.docente,
+                    d.area,
+                    Array.isArray(d.comisiones) ? d.comisiones.join(', ') : (d.comisiones || '-'),
+                    `${fmtInt(d.cantAlumnos)} / ${fmtInt(d.totalAlumnosPadron)}`,
+                    fmtPct(d.tasaIngresantes, 1),
+                    d.cantAlumnos > 0 ? fmtNum(d.promedioES, 2) : '-',
+                    d.cantAlumnos > 0 ? fmtNum(d.promedioEE, 2) : '-',
+                    d.cantAlumnos > 0 ? fmtNum(d.promedioGlobal, 2) : '-'
+                ]),
+                {
+                    columnStyles: {
+                        0: { halign: 'center', cellWidth: 8 },
+                        1: { fontStyle: 'bold', halign: 'left' },
+                        2: { halign: 'left', cellWidth: 21 },
+                        3: { halign: 'center', cellWidth: 18 },
+                        4: { halign: 'center', fontStyle: 'bold' },
+                        5: { halign: 'center', fontStyle: 'bold' },
+                        6: { halign: 'center' },
+                        7: { halign: 'center' },
+                        8: { halign: 'center', fontStyle: 'bold' }
+                    }
+                }
+            );
+            dibujarObservacionPDF('obs_docentes_top90', 'Observación — Auditoría Docente Ingresantes (Top 90)');
+        }
     }
 
     // =========================================================================
@@ -1157,13 +1368,6 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
             'Escuelas de Procedencia (Principales Proveedoras)',
             `Ranking de tabla: Top ${fmtInt(topTablaN)}`
         );
-
-        if (esImagenDataUrl(imagenesCache.procedencia?.escuelas)) {
-            dibujarImagenCentrada(imagenesCache.procedencia.escuelas, 800, 400, {
-                maxWidthMm: W,
-                maxHeightMm: 82
-            });
-        }
 
         const filasEscuelas = proc.escuelas?.topTabla || proc.escuelas?.top10 || [];
         if (filasEscuelas.length > 0) {
@@ -1192,12 +1396,6 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
         dibujarObservacionPDF('obs_proc_escuelas', 'Observación — Escuelas de Procedencia');
 
         dibujarSubtitulo('Distribución Geográfica por Departamento / Localidad');
-        if (esImagenDataUrl(imagenesCache.procedencia?.departamentos)) {
-            dibujarImagenCentrada(imagenesCache.procedencia.departamentos, 800, 400, {
-                maxWidthMm: W,
-                maxHeightMm: 82
-            });
-        }
 
         const filasDepts = proc.departamentos?.todos || proc.departamentos?.top10 || [];
         if (filasDepts.length > 0) {
@@ -1240,62 +1438,221 @@ export async function generarReporteFinalPDF(estadoReporte, opciones = {}) {
 
         const d13 = Number(pe.evolucionNeta1a3 ?? 0);
         const d23 = Number(pe.evolucionNeta2a3 ?? 0);
-        dibujarTarjetasKPI([
-            { label: 'Promedio 1° Etapa (ES)', value: fmtNum(pe.es, 2), sub: `Aprob. 3 áreas: ${fmtPct(ap.es?.porcentaje, 1)}` },
-            { label: 'Promedio 2° Etapa (EE)', value: fmtNum(pe.ee, 2), sub: `Aprob. 3 áreas: ${fmtPct(ap.ee?.porcentaje, 1)}` },
-            { label: 'Promedio Examen (OF)', value: fmtNum(pe.of, 2), sub: `Aprob. 3 áreas: ${fmtPct(ap.of?.porcentaje, 1)}`, color: C_GREEN },
-            {
-                label: 'Evolución 1° -> 3°',
-                value: `${d13 >= 0 ? '+' : ''}${fmtNum(d13, 2)}`,
-                sub: `2° -> 3°: ${d23 >= 0 ? '+' : ''}${fmtNum(d23, 2)}`,
-                color: d13 >= 0 ? C_GREEN : C_RED
-            }
-        ]);
+
+        // Tarjetas destacadas en grilla 2x2 para máxima legibilidad
+        const gapEvoX = 4;
+        const gapEvoY = 4;
+        const cardEvoW = (W - gapEvoX) / 2;
+        const cardEvoH = 29;
+        asegurarEspacio(cardEvoH * 2 + gapEvoY + 5);
+
+        const dibujarTarjetaEtapaEvo = (x, y, titulo, promVal, apObj, acentoColor) => {
+            pdf.setFillColor(...C_BG_LIGHT);
+            pdf.setDrawColor(...C_BORDER);
+            pdf.setLineWidth(0.35);
+            pdf.roundedRect(x, y, cardEvoW, cardEvoH, 2, 2, 'FD');
+
+            pdf.setFillColor(...acentoColor);
+            pdf.rect(x, y, cardEvoW, 1.8, 'F');
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(8.8);
+            pdf.setTextColor(...acentoColor);
+            pdf.text(sanitizarTextoPDF(titulo).toUpperCase(), x + cardEvoW / 2, y + 7.5, { align: 'center' });
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(14);
+            pdf.setTextColor(...C_NAVY_DARK);
+            pdf.text(sanitizarTextoPDF(`Prom.: ${fmtNum(promVal, 2)}`), x + cardEvoW / 2, y + 16.5, { align: 'center' });
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(9.2);
+            pdf.setTextColor(...C_SLATE);
+            const lineaAprob = `${fmtInt(apObj?.aprobados3)}/${fmtInt(apObj?.total)} (${fmtPct(apObj?.porcentaje, 1)}) aprobación 3 áreas`;
+            pdf.text(sanitizarTextoPDF(lineaAprob), x + cardEvoW / 2, y + 24, { align: 'center' });
+        };
+
+        const yFila1 = estadoPDF.y;
+        const yFila2 = estadoPDF.y + cardEvoH + gapEvoY;
+        const xCol1 = M_LEFT;
+        const xCol2 = M_LEFT + cardEvoW + gapEvoX;
+
+        dibujarTarjetaEtapaEvo(xCol1, yFila1, '1° Seguimiento', pe.es, ap.es, C_SLATE);
+        dibujarTarjetaEtapaEvo(xCol2, yFila1, '2° Ensayo', pe.ee, ap.ee, C_NAVY);
+        dibujarTarjetaEtapaEvo(xCol1, yFila2, '3° Examen Ingreso', pe.of, ap.of, C_RED);
+
+        // Cuarta tarjeta: Evolución Neta apilada con idéntico formato arriba (1°->3°) y abajo (2°->3°)
+        pdf.setFillColor(...C_BG_LIGHT);
+        pdf.setDrawColor(...C_BORDER);
+        pdf.setLineWidth(0.35);
+        pdf.roundedRect(xCol2, yFila2, cardEvoW, cardEvoH, 2, 2, 'FD');
+
+        pdf.setFillColor(...C_GREEN);
+        pdf.rect(xCol2, yFila2, cardEvoW, 1.8, 'F');
+
+        // Mitad superior: 1° -> 3°
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8.2);
+        pdf.setTextColor(...C_NAVY);
+        pdf.text('EVOLUCIÓN NETA (1° -> 3°)', xCol2 + cardEvoW / 2, yFila2 + 6.8, { align: 'center' });
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(12.5);
+        pdf.setTextColor(...(d13 >= 0 ? C_GREEN : C_RED));
+        pdf.text(`${d13 >= 0 ? '+' : ''}${fmtNum(d13, 2)}`, xCol2 + cardEvoW / 2, yFila2 + 12.8, { align: 'center' });
+
+        // Separador intermedio
+        pdf.setDrawColor(...C_BORDER);
+        pdf.setLineWidth(0.3);
+        pdf.line(xCol2 + 6, yFila2 + 15.2, xCol2 + cardEvoW - 6, yFila2 + 15.2);
+
+        // Mitad inferior: 2° -> 3° (mismo formato)
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(8.2);
+        pdf.setTextColor(...C_NAVY);
+        pdf.text('EVOLUCIÓN NETA (2° -> 3°)', xCol2 + cardEvoW / 2, yFila2 + 20.2, { align: 'center' });
+
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(12.5);
+        pdf.setTextColor(...(d23 >= 0 ? C_GREEN : C_RED));
+        pdf.text(`${d23 >= 0 ? '+' : ''}${fmtNum(d23, 2)}`, xCol2 + cardEvoW / 2, yFila2 + 26.2, { align: 'center' });
+
+        estadoPDF.y = yFila2 + cardEvoH + 6;
 
         if (esImagenDataUrl(imagenesCache.curvaEvolucion)) {
             dibujarSubtitulo('Curva Comparativa de Rendimiento entre Etapas');
-            dibujarImagenCentrada(imagenesCache.curvaEvolucion, 840, 360, {
+            dibujarImagenCentrada(imagenesCache.curvaEvolucion, 860, 400, {
                 maxWidthMm: W,
-                maxHeightMm: 78
+                maxHeightMm: 84
             });
         }
 
         dibujarObservacionPDF('obs_evolucion_curva', 'Observación — Evolución Cursillo vs Ingreso');
 
-        if (config.evolucion?.incluirMatriz !== false && Array.isArray(ev.mejoresEvoluciones) && ev.mejoresEvoluciones.length > 0) {
-            const modoEtiqueta = config.evolucion?.modo === '2a3' ? '2° -> 3° Etapa' : '1° -> 3° Etapa';
-            dibujarSubtitulo(
-                `Matriz Comparativa — Mejores Evoluciones (${modoEtiqueta})`,
-                `Mostrando Top ${ev.mejoresEvoluciones.length}`
-            );
+        const celdaNotaComparadaPDF = (notaIzq, notaDer) => {
+            const texto = fmtNum(notaDer, 2);
+            const ni = Number(notaIzq);
+            const nd = Number(notaDer);
+            if (notaIzq === null || notaIzq === undefined || notaDer === null || notaDer === undefined) return texto;
+            if (!Number.isFinite(ni) || !Number.isFinite(nd)) return texto;
+            const diff = nd - ni;
+            if (diff > 1e-6) {
+                return {
+                    content: texto,
+                    styles: { fillColor: [220, 252, 231], textColor: C_GREEN, fontStyle: 'bold', halign: 'center' }
+                };
+            }
+            if (diff < -1e-6) {
+                return {
+                    content: texto,
+                    styles: { fillColor: [254, 226, 226], textColor: C_RED, fontStyle: 'bold', halign: 'center' }
+                };
+            }
+            return {
+                content: texto,
+                styles: { fillColor: [241, 245, 249], textColor: C_MUTED, fontStyle: 'bold', halign: 'center' }
+            };
+        };
+
+        const dibujarTablaEvolucionPDF = (filasEvo, { tituloSeccion, etapaIzq, etapaIzqTituloPDF, colorHeaderIzq, modoEtiqueta, obsKey, obsTitulo }) => {
+            if (!Array.isArray(filasEvo) || filasEvo.length === 0) return;
+            dibujarSubtitulo(tituloSeccion, `Mostrando Top ${filasEvo.length}`);
 
             dibujarTablaAuto(
-                [['Orden Prom.', 'Postulante', 'Comisión', '1° Et. (ES)', '2° Et. (EE)', '3° Et. (OF)', `Delta (${modoEtiqueta})`]],
-                ev.mejoresEvoluciones.map((al) => {
+                [
+                    [
+                        { content: 'Orden Prom.', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                        { content: 'Postulante', rowSpan: 2, styles: { halign: 'left', valign: 'middle' } },
+                        { content: 'Com.', rowSpan: 2, styles: { halign: 'center', valign: 'middle' } },
+                        { content: etapaIzqTituloPDF, colSpan: 4, styles: { fillColor: colorHeaderIzq, halign: 'center' } },
+                        { content: '3° Examen de Ingreso (EI)', colSpan: 4, styles: { fillColor: [155, 29, 32], halign: 'center' } },
+                        { content: `Delta (${modoEtiqueta})`, rowSpan: 2, styles: { halign: 'center', valign: 'middle' } }
+                    ],
+                    ['Mat', 'Len', 'Dib', 'Prom.', 'Mat', 'Len', 'Dib', 'Prom.']
+                ],
+                filasEvo.map((al) => {
+                    const izMat = etapaIzq === 'es' ? al.matES : al.matEE;
+                    const izLen = etapaIzq === 'es' ? al.lenES : al.lenEE;
+                    const izDib = etapaIzq === 'es' ? al.dibES : al.dibEE;
+                    const izProm = etapaIzq === 'es' ? al.promES : al.promEE;
                     const d = Number(al.delta ?? 0);
                     return [
                         al.ordenMerito ?? '-',
                         `${al.apellido || ''}, ${al.nombre || ''}`.replace(/^,\s*/, ''),
                         al.comision || '-',
-                        fmtNum(al.promES, 2),
-                        fmtNum(al.promEE, 2),
+                        fmtNum(izMat, 2),
+                        fmtNum(izLen, 2),
+                        fmtNum(izDib, 2),
+                        fmtNum(izProm, 2),
+                        celdaNotaComparadaPDF(izMat, al.matOF),
+                        celdaNotaComparadaPDF(izLen, al.lenOF),
+                        celdaNotaComparadaPDF(izDib, al.dibOF),
                         fmtNum(al.promOF, 2),
-                        `${d >= 0 ? '+' : ''}${fmtNum(d, 2)}`
+                        {
+                            content: `${d >= 0 ? '+' : ''}${fmtNum(d, 2)}`,
+                            styles: { textColor: d >= 0 ? C_GREEN : C_RED, fontStyle: 'bold', halign: 'center' }
+                        }
                     ];
                 }),
                 {
+                    headStyles: { fontSize: 6.9, cellPadding: 1.5 },
+                    bodyStyles: { fontSize: 6.9, cellPadding: 1.4 },
                     columnStyles: {
-                        0: { halign: 'center', cellWidth: 16, fontStyle: 'bold' },
+                        0: { halign: 'center', cellWidth: 13, fontStyle: 'bold' },
                         1: { halign: 'left', fontStyle: 'bold' },
-                        2: { halign: 'center', cellWidth: 20 },
-                        3: { halign: 'center', cellWidth: 20 },
-                        4: { halign: 'center', cellWidth: 20 },
-                        5: { halign: 'center', cellWidth: 20, fontStyle: 'bold' },
-                        6: { halign: 'center', cellWidth: 24, fontStyle: 'bold' }
+                        2: { halign: 'center', cellWidth: 12 },
+                        3: { halign: 'center', cellWidth: 12 },
+                        4: { halign: 'center', cellWidth: 12 },
+                        5: { halign: 'center', cellWidth: 12 },
+                        6: { halign: 'center', cellWidth: 13.5, fontStyle: 'bold', fillColor: C_BG_LIGHT },
+                        7: { halign: 'center', cellWidth: 12 },
+                        8: { halign: 'center', cellWidth: 12 },
+                        9: { halign: 'center', cellWidth: 12 },
+                        10: { halign: 'center', cellWidth: 13.5, fontStyle: 'bold', fillColor: C_BG_LIGHT },
+                        11: { halign: 'center', cellWidth: 18, fontStyle: 'bold' }
                     }
                 }
             );
-            dibujarObservacionPDF('obs_evolucion_matriz', 'Observación — Mejores Evoluciones Individuales');
+            dibujarObservacionPDF(obsKey, obsTitulo);
+        };
+
+        if (config.evolucion?.incluirMatriz !== false) {
+            dibujarTablaEvolucionPDF(
+                ev.mejoresEvoluciones1a3 || ev.mejoresEvoluciones,
+                {
+                    tituloSeccion: 'Matriz Comparativa — Mejores Evoluciones (1° Seguimiento -> 3° Ingreso · Sin ausentes)',
+                    etapaIzq: 'es',
+                    etapaIzqTituloPDF: '1° Eval. Seguimiento (ES)',
+                    colorHeaderIzq: C_SLATE,
+                    modoEtiqueta: '1° -> 3°',
+                    obsKey: 'obs_evolucion_matriz',
+                    obsTitulo: 'Observación — Mejores Evoluciones (1° Seguimiento -> 3° Ingreso)'
+                }
+            );
+            dibujarTablaEvolucionPDF(
+                ev.mejoresEvoluciones2a3,
+                {
+                    tituloSeccion: 'Matriz Comparativa — Mejores Evoluciones (2° Ensayo -> 3° Ingreso · Sin ausentes)',
+                    etapaIzq: 'ee',
+                    etapaIzqTituloPDF: '2° Ensayo de Examen (EE)',
+                    colorHeaderIzq: [27, 57, 106],
+                    modoEtiqueta: '2° -> 3°',
+                    obsKey: 'obs_evolucion_matriz_2a3',
+                    obsTitulo: 'Observación — Mejores Evoluciones (2° Ensayo -> 3° Ingreso)'
+                }
+            );
+            dibujarTablaEvolucionPDF(
+                ev.peoresEvoluciones2a3,
+                {
+                    tituloSeccion: 'Matriz Comparativa — Peores 20 Evoluciones (2° Ensayo -> 3° Ingreso · Sin ausentes)',
+                    etapaIzq: 'ee',
+                    etapaIzqTituloPDF: '2° Ensayo de Examen (EE)',
+                    colorHeaderIzq: [27, 57, 106],
+                    modoEtiqueta: '2° -> 3°',
+                    obsKey: 'obs_evolucion_peores_2a3',
+                    obsTitulo: 'Observación — Peores 20 Evoluciones (2° Ensayo -> 3° Ingreso)'
+                }
+            );
         }
     }
 
