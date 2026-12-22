@@ -288,7 +288,21 @@ export function seleccionarCorteAlumnos(alumnosBase = [], datosCursillo = [], op
     };
 }
 
-function calcularResumenReporte(corteOficial) {
+function calcularVennConGenero(lista = []) {
+    const arr = Array.isArray(lista) ? lista : [];
+    const listaM = arr.filter(a => normalizarSexoAspirante(a) === 'M');
+    const listaF = arr.filter(a => normalizarSexoAspirante(a) === 'F');
+    const listaX = arr.filter(a => normalizarSexoAspirante(a) === 'X');
+
+    return {
+        general: calcularInterseccionAprobados(arr),
+        varones: calcularInterseccionAprobados(listaM),
+        mujeres: calcularInterseccionAprobados(listaF),
+        otros: calcularInterseccionAprobados(listaX)
+    };
+}
+
+function calcularResumenReporte(corteOficial, corteSeguimiento = [], corteEnsayo = []) {
     const inscriptos = corteOficial.length;
     const rindieron = corteOficial.filter(a => {
         const ex = a.datos_examen || {};
@@ -319,9 +333,7 @@ function calcularResumenReporte(corteOficial) {
         };
     });
 
-    const listaM = corteOficial.filter(a => normalizarSexoAspirante(a) === 'M');
-    const listaF = corteOficial.filter(a => normalizarSexoAspirante(a) === 'F');
-    const listaX = corteOficial.filter(a => normalizarSexoAspirante(a) === 'X');
+    const vennOficial = calcularVennConGenero(corteOficial);
 
     return {
         inscriptos,
@@ -330,11 +342,11 @@ function calcularResumenReporte(corteOficial) {
         promedioGeneral,
         maxGeneral,
         porArea,
-        venn: {
-            general: calcularInterseccionAprobados(corteOficial),
-            varones: calcularInterseccionAprobados(listaM),
-            mujeres: calcularInterseccionAprobados(listaF),
-            otros: calcularInterseccionAprobados(listaX)
+        venn: vennOficial,
+        vennPorEtapa: {
+            es: calcularVennConGenero(corteSeguimiento),
+            ee: calcularVennConGenero(corteEnsayo),
+            of: vennOficial
         }
     };
 }
@@ -569,7 +581,13 @@ function calcularEnunciadosSeleccionadosPure(seleccionados = [], corteOficial = 
     }).filter(Boolean);
 }
 
-function calcularComisiones3EtapasPure(corteSeguimiento, corteEnsayo, corteOficial) {
+function obtenerTop90Ingresantes(padronOficial = []) {
+    const aprobados3 = (Array.isArray(padronOficial) ? padronOficial : [])
+        .filter(a => evaluarCriterioMeritoResumen(a, true).calificaMerito);
+    return aprobados3.slice(0, 90);
+}
+
+function calcularComisiones3EtapasPure(corteSeguimiento, corteEnsayo, corteOficial, padronOficial = null) {
     const acumularEtapa = (alumnosEtapa) => {
         const mapa = {};
         alumnosEtapa.forEach(a => {
@@ -633,7 +651,44 @@ function calcularComisiones3EtapasPure(corteSeguimiento, corteEnsayo, corteOfici
         .map(([comision, d]) => ({ comision, ...d }))
         .sort((a, b) => (b.promGen - a.promGen) || ((Number(a.comision) || 999) - (Number(b.comision) || 999)));
 
-    return { etiquetasComisiones, graficosPorArea, tablaDetalleOficial };
+    const basePadron = Array.isArray(padronOficial) && padronOficial.length > 0 ? padronOficial : corteOficial;
+    const top90Oficial = obtenerTop90Ingresantes(basePadron);
+    const mPadronTot = acumularEtapa(basePadron);
+    const mTop90 = acumularEtapa(top90Oficial);
+
+    const comisionesBase = Array.from(new Set([...Object.keys(mPadronTot), ...Object.keys(mTop90)]));
+    const tablaIngresantesTop90 = comisionesBase
+        .map(comision => {
+            const dTop = mTop90[comision] || { totalAlumnos: 0, promMat: 0, promLen: 0, promDib: 0, promGen: 0 };
+            const totalComision = mPadronTot[comision]?.totalAlumnos || 0;
+            const tasaIngresantes = totalComision > 0
+                ? Number(((dTop.totalAlumnos / totalComision) * 100).toFixed(1))
+                : 0;
+            return {
+                comision,
+                totalAlumnos: dTop.totalAlumnos,
+                totalComision,
+                tasaIngresantes,
+                promMat: dTop.promMat,
+                promLen: dTop.promLen,
+                promDib: dTop.promDib,
+                promGen: dTop.promGen
+            };
+        })
+        .sort((a, b) =>
+            (b.totalAlumnos - a.totalAlumnos) ||
+            (b.tasaIngresantes - a.tasaIngresantes) ||
+            (b.promGen - a.promGen) ||
+            ((Number(a.comision) || 999) - (Number(b.comision) || 999))
+        );
+
+    return {
+        etiquetasComisiones,
+        graficosPorArea,
+        tablaDetalleOficial,
+        tablaIngresantesTop90,
+        totalTop90: top90Oficial.length
+    };
 }
 
 function procesarDocentesEtapaPure(alumnosEtapa = [], bancoDocentes = {}) {
@@ -691,7 +746,15 @@ function procesarDocentesEtapaPure(alumnosEtapa = [], bancoDocentes = {}) {
     return listado;
 }
 
-function calcularDocentes3EtapasPure(corteSeguimiento, corteEnsayo, corteOficial, bancoDocentes) {
+function calcularDocentes3EtapasPure(
+    corteSeguimiento,
+    corteEnsayo,
+    corteOficial,
+    bancoDocentes,
+    padronSeguimiento = null,
+    padronEnsayo = null,
+    padronOficial = null
+) {
     const listaES = procesarDocentesEtapaPure(corteSeguimiento, bancoDocentes);
     const listaEE = procesarDocentesEtapaPure(corteEnsayo, bancoDocentes);
     const listaOF = procesarDocentesEtapaPure(corteOficial, bancoDocentes);
@@ -721,7 +784,48 @@ function calcularDocentes3EtapasPure(corteSeguimiento, corteEnsayo, corteOficial
         }))
         .sort((a, b) => b.promedioGlobal - a.promedioGlobal || a.docente.localeCompare(b.docente));
 
-    return { porArea, tablaAuditoriaOficial };
+    const baseOF = Array.isArray(padronOficial) && padronOficial.length > 0 ? padronOficial : corteOficial;
+    const baseEE = Array.isArray(padronEnsayo) && padronEnsayo.length > 0 ? padronEnsayo : corteEnsayo;
+    const baseES = Array.isArray(padronSeguimiento) && padronSeguimiento.length > 0 ? padronSeguimiento : corteSeguimiento;
+
+    const top90OF = obtenerTop90Ingresantes(baseOF);
+    const clavesTop90 = new Set(top90OF.map(a => a._claveReporte));
+    const top90EE = baseEE.filter(a => clavesTop90.has(a._claveReporte));
+    const top90ES = baseES.filter(a => clavesTop90.has(a._claveReporte));
+
+    const mapBaseOF = new Map(procesarDocentesEtapaPure(baseOF, bancoDocentes).map(d => [`${d.areaKey}::${d.docente}`, d]));
+    const mapTopES = new Map(procesarDocentesEtapaPure(top90ES, bancoDocentes).map(d => [`${d.areaKey}::${d.docente}`, d]));
+    const mapTopEE = new Map(procesarDocentesEtapaPure(top90EE, bancoDocentes).map(d => [`${d.areaKey}::${d.docente}`, d]));
+    const listaTopOF = procesarDocentesEtapaPure(top90OF, bancoDocentes);
+
+    const tablaAuditoriaTop90 = listaTopOF
+        .map(d => {
+            const clave = `${d.areaKey}::${d.docente}`;
+            const totalAlumnosPadron = mapBaseOF.get(clave)?.cantAlumnos || 0;
+            const tasaIngresantes = totalAlumnosPadron > 0
+                ? Number(((d.cantAlumnos / totalAlumnosPadron) * 100).toFixed(1))
+                : 0;
+            return {
+                ...d,
+                totalAlumnosPadron,
+                tasaIngresantes,
+                promedioES: mapTopES.get(clave)?.promedioGlobal ?? 0,
+                promedioEE: mapTopEE.get(clave)?.promedioGlobal ?? 0
+            };
+        })
+        .sort((a, b) =>
+            (b.cantAlumnos - a.cantAlumnos) ||
+            (b.tasaIngresantes - a.tasaIngresantes) ||
+            (b.promedioGlobal - a.promedioGlobal) ||
+            a.docente.localeCompare(b.docente)
+        );
+
+    return {
+        porArea,
+        tablaAuditoriaOficial,
+        tablaAuditoriaTop90,
+        totalTop90: top90OF.length
+    };
 }
 
 function calcularProcedenciaTopPure(padronOficial = [], cfgProcedencia = {}) {
@@ -796,7 +900,13 @@ function calcularEvolucionPure(corteSeguimiento, corteEnsayo, corteOficial, cfgE
     let aprobEE = 0;
     let aprobOF = 0;
 
-    const filasEvolucion = [];
+    const filasEvolucion1a3 = [];
+    const filasEvolucion2a3 = [];
+    const filasPeores2a3 = [];
+
+    const roundOrNull = (val) => (val !== null && val !== undefined && Number.isFinite(Number(val)))
+        ? Number(Number(val).toFixed(2))
+        : null;
 
     corteOficial.forEach(alOF => {
         const key = alOF._claveReporte;
@@ -814,11 +924,16 @@ function calcularEvolucionPure(corteSeguimiento, corteEnsayo, corteOficial, cfgE
             const lenV = leerNumero(ex.nota_final_lengua, 0);
             const dibV = leerNumero(ex.nota_final_dibujo, 0);
 
-            const mat = (esOficial ? ex.estado_matematica === 'Presente' : true) && matV > 0 ? matV : null;
-            const len = (esOficial ? ex.estado_lengua === 'Presente' : true) && lenV > 0 ? lenV : null;
-            const dib = (esOficial ? ex.estado_dibujo === 'Presente' : true) && dibV > 0 ? dibV : null;
+            const presMat = esOficial ? esPresenteEnMateriaResumen(ex, 'matematica') : (ex.estado_matematica === 'Presente' && matV > 0);
+            const presLen = esOficial ? esPresenteEnMateriaResumen(ex, 'lengua') : (ex.estado_lengua === 'Presente' && lenV > 0);
+            const presDib = esOficial ? esPresenteEnMateriaResumen(ex, 'dibujo') : (ex.estado_dibujo === 'Presente' && dibV > 0);
+
+            const mat = presMat && (esOficial ? !isNaN(matV) : matV > 0) ? matV : null;
+            const len = presLen && (esOficial ? !isNaN(lenV) : lenV > 0) ? lenV : null;
+            const dib = presDib && (esOficial ? !isNaN(dibV) : dibV > 0) ? dibV : null;
 
             const notas = [mat, len, dib].filter(n => n !== null);
+            const completo = mat !== null && len !== null && dib !== null;
             let prom = null;
             if (esOficial) {
                 const pOf = leerNumero(ex.promedio_general ?? al?.promedioGeneral, NaN);
@@ -826,7 +941,7 @@ function calcularEvolucionPure(corteSeguimiento, corteEnsayo, corteOficial, cfgE
             } else {
                 prom = notas.length > 0 ? notas.reduce((x, y) => x + y, 0) / 3 : null;
             }
-            return { mat, len, dib, prom };
+            return { mat, len, dib, prom, completo };
         };
 
         const etES = leerEtapa(alES, false);
@@ -834,27 +949,62 @@ function calcularEvolucionPure(corteSeguimiento, corteEnsayo, corteOficial, cfgE
         const etOF = leerEtapa(alOF, true);
 
         [['es', etES], ['ee', etEE], ['of', etOF]].forEach(([k, et]) => {
-            if (et.mat) acum[k].mat.push(et.mat);
-            if (et.len) acum[k].len.push(et.len);
-            if (et.dib) acum[k].dib.push(et.dib);
-            if (et.prom) acum[k].prom.push(et.prom);
+            if (et.mat !== null && et.mat > 0) acum[k].mat.push(et.mat);
+            if (et.len !== null && et.len > 0) acum[k].len.push(et.len);
+            if (et.dib !== null && et.dib > 0) acum[k].dib.push(et.dib);
+            if (et.prom !== null && et.prom > 0) acum[k].prom.push(et.prom);
         });
 
-        if (!soloAprobados3 || calificaOF) {
-            const delta = calcularDeltaEvolucionAlumno({ etapas: { es: etES, ee: etEE, of: etOF } }, modo);
-            if (delta !== null) {
-                const { apellido, nombre } = obtenerApellidoNombre(alOF);
-                filasEvolucion.push({
-                    ordenMerito: alOF.ordenMerito,
-                    apellido,
-                    nombre,
-                    comision: obtenerComisionAlumno(alOF) || '-',
-                    promES: etES.prom !== null ? Number(etES.prom.toFixed(2)) : null,
-                    promEE: etEE.prom !== null ? Number(etEE.prom.toFixed(2)) : null,
-                    promOF: etOF.prom !== null ? Number(etOF.prom.toFixed(2)) : null,
-                    delta: Number(delta.toFixed(2)),
-                    modo
+        // Excluir estrictamente a alumnos con ausentes en cualquiera de las 3 áreas de las etapas evaluadas
+        const sinAusentesTodasEtapas = etES.completo && etEE.completo && etOF.completo;
+        if (sinAusentesTodasEtapas) {
+            const etapasObj = { etapas: { es: etES, ee: etEE, of: etOF } };
+            const { apellido, nombre } = obtenerApellidoNombre(alOF);
+            const baseFila = {
+                ordenMerito: alOF.ordenMerito,
+                apellido,
+                nombre,
+                comision: obtenerComisionAlumno(alOF) || '-',
+                matES: roundOrNull(etES.mat),
+                lenES: roundOrNull(etES.len),
+                dibES: roundOrNull(etES.dib),
+                promES: roundOrNull(etES.prom),
+                matEE: roundOrNull(etEE.mat),
+                lenEE: roundOrNull(etEE.len),
+                dibEE: roundOrNull(etEE.dib),
+                promEE: roundOrNull(etEE.prom),
+                matOF: roundOrNull(etOF.mat),
+                lenOF: roundOrNull(etOF.len),
+                dibOF: roundOrNull(etOF.dib),
+                promOF: roundOrNull(etOF.prom)
+            };
+
+            const delta2a3 = calcularDeltaEvolucionAlumno(etapasObj, '2a3');
+            if (delta2a3 !== null) {
+                filasPeores2a3.push({
+                    ...baseFila,
+                    delta: Number(delta2a3.toFixed(2)),
+                    modo: '2a3'
                 });
+            }
+
+            if (!soloAprobados3 || calificaOF) {
+                const delta1a3 = calcularDeltaEvolucionAlumno(etapasObj, '1a3');
+                if (delta1a3 !== null) {
+                    filasEvolucion1a3.push({
+                        ...baseFila,
+                        delta: Number(delta1a3.toFixed(2)),
+                        modo: '1a3'
+                    });
+                }
+
+                if (delta2a3 !== null) {
+                    filasEvolucion2a3.push({
+                        ...baseFila,
+                        delta: Number(delta2a3.toFixed(2)),
+                        modo: '2a3'
+                    });
+                }
             }
         }
     });
@@ -866,7 +1016,16 @@ function calcularEvolucionPure(corteSeguimiento, corteEnsayo, corteOficial, cfgE
     const totalCohorte = corteOficial.length;
     const pct = (cant) => totalCohorte > 0 ? Number(((cant / totalCohorte) * 100).toFixed(1)) : 0;
 
-    filasEvolucion.sort((a, b) => (b.delta - a.delta) || ((b.promOF || 0) - (a.promOF || 0)));
+    const ordenarPorDelta = (a, b) => (b.delta - a.delta) || ((b.promOF || 0) - (a.promOF || 0));
+    filasEvolucion1a3.sort(ordenarPorDelta);
+    filasEvolucion2a3.sort(ordenarPorDelta);
+
+    const ordenarPorPeorDelta = (a, b) => (a.delta - b.delta) || ((a.promOF || 0) - (b.promOF || 0));
+    filasPeores2a3.sort(ordenarPorPeorDelta);
+
+    const top1a3 = filasEvolucion1a3.slice(0, topN);
+    const top2a3 = filasEvolucion2a3.slice(0, topN);
+    const peores20_2a3 = filasPeores2a3.slice(0, 20);
 
     return {
         promediosEtapa: {
@@ -887,7 +1046,10 @@ function calcularEvolucionPure(corteSeguimiento, corteEnsayo, corteOficial, cfgE
             dibujo: [promedioLista(acum.es.dib), promedioLista(acum.ee.dib), promedioLista(acum.of.dib)],
             promedio: [pES, pEE, pOF]
         },
-        mejoresEvoluciones: filasEvolucion.slice(0, topN)
+        mejoresEvoluciones1a3: top1a3,
+        mejoresEvoluciones2a3: top2a3,
+        mejoresEvoluciones: modo === '2a3' ? top2a3 : top1a3,
+        peoresEvoluciones2a3: peores20_2a3
     };
 }
 
@@ -938,7 +1100,7 @@ export function construirDatosReporteFinal(estadoDatos = {}, config = {}) {
             comision: cfgCorte.comision,
             soloAprobados3: corte.soloAprobados3
         },
-        resumen: calcularResumenReporte(corte.corteOficial),
+        resumen: calcularResumenReporte(corte.corteOficial, corte.corteSeguimiento, corte.corteEnsayo),
         radaresExamen: {
             matematica: calcularRadarIncisosPure('matematica', corte.corteOficial, examenes, alumnos),
             lengua: calcularRadarIncisosPure('lengua', corte.corteOficial, examenes, alumnos),
@@ -949,8 +1111,21 @@ export function construirDatosReporteFinal(estadoDatos = {}, config = {}) {
         participacionPresentismo: calcularParticipacionPresentismoPure(corte.corteSeguimiento, corte.corteEnsayo, corte.corteOficial),
         enunciadosCatalogo: obtenerCatalogoEnunciados(examenes, alumnos),
         enunciadosPorComision: calcularEnunciadosSeleccionadosPure(config?.enunciadosSeleccionados || [], corte.corteOficial, examenes, alumnos),
-        comisiones3Etapas: calcularComisiones3EtapasPure(corte.corteSeguimiento, corte.corteEnsayo, corte.corteOficial),
-        docentes3Etapas: calcularDocentes3EtapasPure(corte.corteSeguimiento, corte.corteEnsayo, corte.corteOficial, docentes),
+        comisiones3Etapas: calcularComisiones3EtapasPure(
+            corte.corteSeguimiento,
+            corte.corteEnsayo,
+            corte.corteOficial,
+            corte.padronOficial
+        ),
+        docentes3Etapas: calcularDocentes3EtapasPure(
+            corte.corteSeguimiento,
+            corte.corteEnsayo,
+            corte.corteOficial,
+            docentes,
+            corte.padronSeguimiento,
+            corte.padronEnsayo,
+            corte.padronOficial
+        ),
         procedenciaTop90: calcularProcedenciaTopPure(corte.padronOficial, config?.procedencia || { limite: 90, topEscuelas: 20, soloAprobados3: true }),
         evolucionCursilloVsIngreso: calcularEvolucionPure(corte.corteSeguimiento, corte.corteEnsayo, corte.corteOficial, config?.evolucion || { topN: 15, soloAprobados3: true, modo: '1a3' })
     };

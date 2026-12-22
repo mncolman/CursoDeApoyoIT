@@ -112,10 +112,13 @@ export function generarGraficoRadarIncisos(areaKey, datosRadar = {}, titulo = ''
     if (etiquetas.length === 0) return null;
 
     if (etiquetas.length < 3) {
+        const esColumnaAngosta = areaKey === 'dibujo';
+        const ancho = esColumnaAngosta ? 270 : 540;
+        const alto = 470;
         return renderChartToDataUrl({
             type: 'bar',
             data: {
-                labels: etiquetas.map(e => `Inciso ${e}`),
+                labels: etiquetas.map(e => `Inc. ${e}`),
                 datasets: [
                     { label: 'Promedio', data: promedios, backgroundColor: color.solido, borderRadius: 4 },
                     { label: 'Máximo', data: maximos, backgroundColor: 'rgba(108, 117, 125, 0.45)', borderRadius: 4 }
@@ -123,15 +126,28 @@ export function generarGraficoRadarIncisos(areaKey, datosRadar = {}, titulo = ''
             },
             options: {
                 plugins: {
-                    title: { display: Boolean(titulo), text: titulo, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
-                    legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                    title: {
+                        display: Boolean(titulo),
+                        text: titulo,
+                        color: COLOR_TEXTO,
+                        font: { size: esColumnaAngosta ? 20 : 23, weight: 'bold' },
+                        padding: { top: 6, bottom: 10 }
+                    },
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            boxWidth: esColumnaAngosta ? 12 : 14,
+                            color: COLOR_TEXTO,
+                            font: { size: esColumnaAngosta ? 13 : 15, weight: 'bold' }
+                        }
+                    }
                 },
                 scales: {
-                    x: { ticks: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                    x: { ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
                     y: { beginAtZero: true, ticks: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
                 }
             }
-        }, 520, 410);
+        }, ancho, alto);
     }
 
     const techo = Math.max(1, ...maximos, ...promedios);
@@ -162,9 +178,19 @@ export function generarGraficoRadarIncisos(areaKey, datosRadar = {}, titulo = ''
             ]
         },
         options: {
+            layout: { padding: { top: 4, bottom: 4, left: 6, right: 6 } },
             plugins: {
-                title: { display: Boolean(titulo), text: titulo, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
-                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                title: {
+                    display: Boolean(titulo),
+                    text: titulo,
+                    color: COLOR_TEXTO,
+                    font: { size: 23, weight: 'bold' },
+                    padding: { top: 6, bottom: 10 }
+                },
+                legend: {
+                    position: 'bottom',
+                    labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 15, weight: 'bold' }, padding: 12 }
+                }
             },
             scales: {
                 r: {
@@ -172,16 +198,16 @@ export function generarGraficoRadarIncisos(areaKey, datosRadar = {}, titulo = ''
                     suggestedMax: techo,
                     grid: { color: COLOR_GRILLA_RADAR },
                     angleLines: { color: COLOR_GRILLA_RADAR },
-                    pointLabels: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } },
+                    pointLabels: { color: COLOR_TEXTO, font: { size: 20, weight: 'bold' }, padding: 6 },
                     ticks: {
                         color: COLOR_TEXTO,
-                        backdropColor: 'rgba(255, 255, 255, 0.8)',
-                        font: { size: 12, weight: '600' }
+                        backdropColor: 'rgba(255, 255, 255, 0.85)',
+                        font: { size: 14, weight: 'bold' }
                     }
                 }
             }
         }
-    }, 520, 410);
+    }, 540, 470);
 }
 
 /**
@@ -206,23 +232,29 @@ export function generarGraficoDistribucionEtapa(areaKey, etiquetas = [], frecuen
         },
         options: {
             plugins: {
-                title: { display: Boolean(tituloEtapa), text: tituloEtapa, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
+                title: {
+                    display: Boolean(tituloEtapa),
+                    text: tituloEtapa,
+                    color: COLOR_TEXTO,
+                    font: { size: 23, weight: 'bold' },
+                    padding: { top: 4, bottom: 8 }
+                },
                 legend: { display: false }
             },
             scales: {
                 x: {
-                    ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' }, maxRotation: 45, minRotation: 45 },
+                    ticks: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' }, maxRotation: 45, minRotation: 45 },
                     grid: { color: COLOR_GRILLA }
                 },
                 y: {
                     beginAtZero: true,
                     suggestedMax: techoY,
-                    ticks: { precision: 0, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } },
+                    ticks: { precision: 0, color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } },
                     grid: { color: COLOR_GRILLA }
                 }
             }
         }
-    }, 460, 310);
+    }, 480, 340);
 }
 
 /**
@@ -253,14 +285,14 @@ export function generarGraficoEnunciadoComision(itemEnunciado) {
 
             ctx.setLineDash([]);
             const texto = `Media global: ${Number(media).toFixed(2)}`;
-            ctx.font = 'bold 12px sans-serif';
-            const wText = ctx.measureText(texto).width + 12;
+            ctx.font = 'bold 14px sans-serif';
+            const wText = ctx.measureText(texto).width + 14;
             const xBox = Math.max(chartArea.left + 4, chartArea.right - wText - 4);
-            const yBox = Math.max(chartArea.top + 2, yPix - 21);
+            const yBox = Math.max(chartArea.top + 2, yPix - 24);
             ctx.fillStyle = PALETA_REPORTE.navy;
-            ctx.fillRect(xBox, yBox, wText, 18);
+            ctx.fillRect(xBox, yBox, wText, 21);
             ctx.fillStyle = '#ffffff';
-            ctx.fillText(texto, xBox + 6, yBox + 13);
+            ctx.fillText(texto, xBox + 7, yBox + 15);
             ctx.restore();
         }
     };
@@ -284,17 +316,18 @@ export function generarGraficoEnunciadoComision(itemEnunciado) {
                     display: true,
                     text: `${itemEnunciado?.materiaNombre || ''} · Inciso ${itemEnunciado?.inciso || ''} (Máx: ${itemEnunciado?.puntajeMaximo || '-'})`,
                     color: COLOR_TEXTO,
-                    font: { size: 15, weight: 'bold' }
+                    font: { size: 24, weight: 'bold' },
+                    padding: { top: 6, bottom: 12 }
                 },
                 legend: { display: false }
             },
             scales: {
-                x: { ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
-                y: { beginAtZero: true, suggestedMax: maxP, ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
+                x: { ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                y: { beginAtZero: true, suggestedMax: maxP, ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
             }
         },
         plugins: [pluginMediaGlobal]
-    }, 800, 360);
+    }, 860, 400);
 }
 
 /**
@@ -331,15 +364,21 @@ export function generarGraficoComisiones3Etapas(areaKey, datosArea = {}) {
         },
         options: {
             plugins: {
-                title: { display: true, text: titulo, color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } },
-                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                title: {
+                    display: true,
+                    text: titulo,
+                    color: COLOR_TEXTO,
+                    font: { size: 24, weight: 'bold' },
+                    padding: { top: 6, bottom: 10 }
+                },
+                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } } }
             },
             scales: {
-                x: { ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
-                y: { beginAtZero: true, max: 10, ticks: { stepSize: 2, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
+                x: { ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                y: { beginAtZero: true, max: 10, ticks: { stepSize: 2, color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
             }
         }
-    }, 840, 360);
+    }, 860, 400);
 }
 
 /**
@@ -354,7 +393,7 @@ export function generarGraficoRadarDocentesEtapa(areaKey, docentes = [], valores
         return renderChartToDataUrl({
             type: 'bar',
             data: {
-                labels: docentes.map(d => envolverEtiqueta(d, 22)),
+                labels: docentes.map(d => envolverEtiqueta(d, 20)),
                 datasets: [{
                     label: 'Promedio',
                     data: valores,
@@ -365,21 +404,27 @@ export function generarGraficoRadarDocentesEtapa(areaKey, docentes = [], valores
             options: {
                 indexAxis: 'y',
                 plugins: {
-                    title: { display: Boolean(tituloEtapa), text: tituloEtapa, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
+                    title: {
+                        display: Boolean(tituloEtapa),
+                        text: tituloEtapa,
+                        color: COLOR_TEXTO,
+                        font: { size: 23, weight: 'bold' },
+                        padding: { top: 4, bottom: 8 }
+                    },
                     legend: { display: false }
                 },
                 scales: {
-                    x: { beginAtZero: true, max: 10, ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
-                    y: { ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
+                    x: { beginAtZero: true, max: 10, ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                    y: { ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
                 }
             }
-        }, 460, 380);
+        }, 480, 430);
     }
 
     return renderChartToDataUrl({
         type: 'radar',
         data: {
-            labels: docentes.map(d => dividirEtiquetaLineas(d, 16)),
+            labels: docentes.map(d => dividirEtiquetaLineas(d, 13)),
             datasets: [{
                 label: tituloEtapa || 'Promedio',
                 data: valores,
@@ -391,8 +436,15 @@ export function generarGraficoRadarDocentesEtapa(areaKey, docentes = [], valores
             }]
         },
         options: {
+            layout: { padding: { top: 4, bottom: 4, left: 4, right: 4 } },
             plugins: {
-                title: { display: Boolean(tituloEtapa), text: tituloEtapa, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
+                title: {
+                    display: Boolean(tituloEtapa),
+                    text: tituloEtapa,
+                    color: COLOR_TEXTO,
+                    font: { size: 24, weight: 'bold' },
+                    padding: { top: 4, bottom: 8 }
+                },
                 legend: { display: false }
             },
             scales: {
@@ -405,14 +457,14 @@ export function generarGraficoRadarDocentesEtapa(areaKey, docentes = [], valores
                     ticks: {
                         stepSize: 2,
                         color: COLOR_TEXTO,
-                        backdropColor: 'rgba(255, 255, 255, 0.8)',
-                        font: { size: 12, weight: '600' }
+                        backdropColor: 'rgba(255, 255, 255, 0.85)',
+                        font: { size: 14, weight: 'bold' }
                     },
-                    pointLabels: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }
+                    pointLabels: { color: COLOR_TEXTO, font: { size: 20, weight: 'bold' }, padding: 4 }
                 }
             }
         }
-    }, 460, 380);
+    }, 480, 430);
 }
 
 /**
@@ -435,15 +487,21 @@ export function generarGraficoRadarDocentesSuperpuesto(areaKey, datosArea = {}) 
             },
             options: {
                 plugins: {
-                    title: { display: true, text: `Docentes (3 Etapas) — ${datosArea?.nombre || areaKey}`, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
-                    legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                    title: {
+                        display: true,
+                        text: `Docentes (3 Etapas) — ${datosArea?.nombre || areaKey}`,
+                        color: COLOR_TEXTO,
+                        font: { size: 24, weight: 'bold' },
+                        padding: { top: 6, bottom: 10 }
+                    },
+                    legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } } }
                 },
                 scales: {
-                    x: { ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
-                    y: { beginAtZero: true, max: 10, ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
+                    x: { ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                    y: { beginAtZero: true, max: 10, ticks: { color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
                 }
             }
-        }, 680, 460);
+        }, 720, 520);
     }
 
     return renderChartToDataUrl({
@@ -479,9 +537,16 @@ export function generarGraficoRadarDocentesSuperpuesto(areaKey, datosArea = {}) 
             ]
         },
         options: {
+            layout: { padding: { top: 4, bottom: 4, left: 6, right: 6 } },
             plugins: {
-                title: { display: true, text: `Docentes (3 Etapas Superpuestas) — ${datosArea?.nombre || areaKey}`, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } },
-                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                title: {
+                    display: true,
+                    text: `Docentes (3 Etapas Superpuestas) — ${datosArea?.nombre || areaKey}`,
+                    color: COLOR_TEXTO,
+                    font: { size: 24, weight: 'bold' },
+                    padding: { top: 6, bottom: 10 }
+                },
+                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } } }
             },
             scales: {
                 r: {
@@ -493,14 +558,14 @@ export function generarGraficoRadarDocentesSuperpuesto(areaKey, datosArea = {}) 
                     ticks: {
                         stepSize: 2,
                         color: COLOR_TEXTO,
-                        backdropColor: 'rgba(255, 255, 255, 0.8)',
-                        font: { size: 12, weight: '600' }
+                        backdropColor: 'rgba(255, 255, 255, 0.85)',
+                        font: { size: 14, weight: 'bold' }
                     },
-                    pointLabels: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }
+                    pointLabels: { color: COLOR_TEXTO, font: { size: 20, weight: 'bold' }, padding: 6 }
                 }
             }
         }
-    }, 680, 460);
+    }, 720, 520);
 }
 
 /**
@@ -534,15 +599,15 @@ export function generarGraficoProcedencia(top10 = [], titulo = '') {
         options: {
             indexAxis: 'y',
             plugins: {
-                title: { display: Boolean(titulo), text: titulo, color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } },
-                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                title: { display: Boolean(titulo), text: titulo, color: COLOR_TEXTO, font: { size: 22, weight: 'bold' }, padding: { top: 6, bottom: 10 } },
+                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } } }
             },
             scales: {
-                x: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
-                y: { stacked: true, ticks: { color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
+                x: { stacked: true, beginAtZero: true, ticks: { precision: 0, color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                y: { stacked: true, ticks: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
             }
         }
-    }, 800, 400);
+    }, 820, 420);
 }
 
 /**
@@ -592,15 +657,21 @@ export function generarGraficoCurvaEvolucion(curva = {}) {
         },
         options: {
             plugins: {
-                title: { display: true, text: 'Curva de Rendimiento Académico (3 Etapas)', color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } },
-                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } } }
+                title: {
+                    display: true,
+                    text: 'Curva de Rendimiento Académico (3 Etapas)',
+                    color: COLOR_TEXTO,
+                    font: { size: 24, weight: 'bold' },
+                    padding: { top: 6, bottom: 10 }
+                },
+                legend: { position: 'bottom', labels: { boxWidth: 14, color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } } }
             },
             scales: {
-                x: { ticks: { color: COLOR_TEXTO, font: { size: 14, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
-                y: { beginAtZero: true, max: 10, ticks: { stepSize: 1, color: COLOR_TEXTO, font: { size: 13, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
+                x: { ticks: { color: COLOR_TEXTO, font: { size: 16, weight: 'bold' } }, grid: { color: COLOR_GRILLA } },
+                y: { beginAtZero: true, max: 10, ticks: { stepSize: 1, color: COLOR_TEXTO, font: { size: 15, weight: 'bold' } }, grid: { color: COLOR_GRILLA } }
             }
         }
-    }, 840, 360);
+    }, 860, 400);
 }
 
 /**
@@ -620,9 +691,9 @@ export function construirSvgVennReporte(venn = {}) {
 
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 355" width="460" height="355" style="width:100%;max-width:440px;height:auto;font-family:Helvetica,Arial,sans-serif;user-select:none;">
         <rect x="0" y="0" width="460" height="355" fill="#ffffff"/>
-        <text x="115" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#081e42">LENGUA</text>
-        <text x="345" y="26" text-anchor="middle" font-size="13" font-weight="700" fill="#ac1a21">MATEMÁTICA</text>
-        <text x="230" y="346" text-anchor="middle" font-size="13" font-weight="700" fill="#495057">DIBUJO</text>
+        <text x="115" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#081e42">LENGUA</text>
+        <text x="345" y="26" text-anchor="middle" font-size="16" font-weight="700" fill="#ac1a21">MATEMÁTICA</text>
+        <text x="230" y="347" text-anchor="middle" font-size="16" font-weight="700" fill="#495057">DIBUJO</text>
 
         <circle cx="175" cy="138" r="98" fill="rgba(27, 57, 106, 0.24)" stroke="#081e42" stroke-width="2.5"/>
         <circle cx="285" cy="138" r="98" fill="rgba(172, 26, 33, 0.24)" stroke="#ac1a21" stroke-width="2.5"/>
