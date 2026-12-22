@@ -67,6 +67,22 @@
             border: 1px solid #e2e8f0;
             background: #ffffff;
         }
+        .reporte-radares-grid-8020 {
+            display: grid;
+            grid-template-columns: 2fr 2fr 1fr;
+            gap: 0.75rem;
+            align-items: stretch;
+        }
+        .reporte-radares-grid-8020 > div {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        @media (max-width: 767.98px) {
+            .reporte-radares-grid-8020 {
+                grid-template-columns: 1fr;
+            }
+        }
         .reporte-sec-titulo {
             color: #00305d;
             border-bottom: 2px solid #00305d;
@@ -196,17 +212,17 @@
 
                             <div class="form-check mb-1">
                                 <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-resumen" checked>
-                                <label class="form-check-label fw-semibold" for="sec-chk-resumen">1. Resumen, Promedios y Venn (M/F)</label>
-                            </div>
-
-                            <div class="form-check mb-1">
-                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-radares" checked>
-                                <label class="form-check-label fw-semibold" for="sec-chk-radares">2. Radares por Inciso (Exámenes)</label>
+                                <label class="form-check-label fw-semibold" for="sec-chk-resumen">1. Resumen Examen de Ingreso y Venn (M/F)</label>
                             </div>
 
                             <div class="form-check mb-1">
                                 <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-distribucion" checked>
-                                <label class="form-check-label fw-semibold" for="sec-chk-distribucion">3. Distribución 3 Etapas × 3 Áreas</label>
+                                <label class="form-check-label fw-semibold" for="sec-chk-distribucion">2. Distribución 3 Etapas × 3 Áreas</label>
+                            </div>
+
+                            <div class="form-check mb-1">
+                                <input class="form-check-input rep-sec-chk" type="checkbox" id="sec-chk-radares" checked>
+                                <label class="form-check-label fw-semibold" for="sec-chk-radares">3. Radares por Inciso (Exámenes)</label>
                             </div>
 
                             <div class="form-check mb-1">
@@ -294,15 +310,12 @@
                                 <div class="ms-3 p-2 bg-light rounded border d-flex flex-column gap-1">
                                     <div class="form-check mb-0">
                                         <input class="form-check-input" type="checkbox" id="rep-evo-incluir-matriz" checked>
-                                        <label class="form-check-label fw-semibold" for="rep-evo-incluir-matriz">Incluir Mejores Evoluciones</label>
+                                        <label class="form-check-label fw-semibold" for="rep-evo-incluir-matriz">Incluir Tablas de Evoluciones</label>
                                     </div>
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text">Top</span>
                                         <input type="number" id="rep-evo-topn" class="form-control text-center" min="1" max="50" value="15">
-                                        <select id="rep-evo-modo" class="form-select">
-                                            <option value="1a3" selected>1º → 3º</option>
-                                            <option value="2a3">2º → 3º</option>
-                                        </select>
+                                        <span class="input-group-text text-muted">1º→3º y 2º→3º</span>
                                     </div>
                                     <div class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" id="rep-evo-aprobados3" checked>
